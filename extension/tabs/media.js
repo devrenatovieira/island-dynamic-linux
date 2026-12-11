@@ -119,7 +119,7 @@ export class MediaTab {
             setButtonIcon(this._play, p.status === 'Playing' ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic');
             this._play.set_style(`background-color: ${accent};`);
             // web videos rarely know next/previous: then the buttons jump ±10 s
-            const mode = skipMode(p);
+            const mode = this._mode(p);
             const seek = mode === 'seek';
             setButtonIcon(this._prev, seek ? 'media-seek-backward-symbolic' : 'media-skip-backward-symbolic');
             setButtonIcon(this._next, seek ? 'media-seek-forward-symbolic' : 'media-skip-forward-symbolic');
@@ -145,11 +145,16 @@ export class MediaTab {
     }
 
     /** dir: -1 back, +1 forward; tracks when the player knows them, else ±10 s. */
+    /** Track skip, ±10 s seek (can be switched off) or nothing. */
+    _mode(p) {
+        return skipMode(p, {seek: this._island.settings.get_boolean('web-video-seek')});
+    }
+
     _skip(dir) {
         const p = this._media.active;
         if (!p)
             return;
-        const mode = skipMode(p);
+        const mode = this._mode(p);
         if (mode === 'seek')
             p.seekBy(10 * dir);
         else if (mode === 'track' && dir > 0)

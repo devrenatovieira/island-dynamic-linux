@@ -65,9 +65,10 @@ function unpack(v) {
 }
 
 export class Player extends EventEmitter {
-    constructor(busName) {
+    constructor(busName, {siteIcons = () => true} = {}) {
         super();
         this.busName = busName;
+        this._opts = {siteIcons};
         this._cancellable = new Gio.Cancellable();
         this._mpris = null;
         this._player = null;
@@ -163,7 +164,8 @@ export class Player extends EventEmitter {
     }
 
     _syncSiteIcon() {
-        const site = this.site;
+        // switched off: no favicon download at all
+        const site = this._opts.siteIcons() ? this.site : null;
         if ((site?.host ?? null) === this._siteHost)
             return;
         this._siteHost = site?.host ?? null;
@@ -371,6 +373,13 @@ export class MediaService extends EventEmitter {
                 } catch {}
             });
         settings.connectObject('changed::enable-media', () => this._sync(), this);
+        settings.connectObject('changed::web-site-icon', () => {
+            for (const p of this._players.values()) {
+                p._siteHost = undefined;
+                p._syncSiteIcon();
+                p.emit('changed');
+            }
+        }, this);
     }
 
     get players() {
@@ -380,7 +389,7 @@ export class MediaService extends EventEmitter {
     _add(name) {
         if (this._players.has(name))
             return;
-        const player = new Player(name);
+        const player = new Player(name, {siteIcons: () => this._settings.get_boolean('web-site-icon')});
         player.connect('changed', () => this._sync());
         player.connect('cover-changed', () => this._refreshCovers());
         player.connect('track-changed', () => this._onTrackChanged(player));

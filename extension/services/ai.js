@@ -109,6 +109,7 @@ export class AiService extends EventEmitter {
         settings.connectObject(
             'changed::enable-ai', () => this._refresh(),
             'changed::ai-usage-interval', () => this._scheduleUsage(5),
+            'changed::ai-usage-countdown', () => this._syncActivity(this._lastEnabled),
             this);
     }
 
@@ -451,7 +452,7 @@ export class AiService extends EventEmitter {
         const leadTool = (waiting[0] ?? busy[0])?.tool;
         const five = leadTool ? this.fiveHourPercent(leadTool) : null;
         const resetsAt = leadTool ? this.fiveHourReset(leadTool) : null;
-        const sig = `${enabled}|${busy.map(s => s.key + s.title).join(',')}|${waiting.map(s => s.key).join(',')}|${five}|${resetsAt}`;
+        const sig = `${enabled}|${busy.map(s => s.key + s.title).join(',')}|${waiting.map(s => s.key).join(',')}|${five}|${resetsAt}|${this._island.settings.get_boolean('ai-usage-countdown')}`;
         if (sig === this._signature)
             return;
         this._signature = sig;
@@ -482,7 +483,8 @@ export class AiService extends EventEmitter {
                 // the 5-hour window at a glance, next to the activity
                 const box = new St.BoxLayout({style_class: 'dil-live-ai-right', y_align: Clutter.ActorAlign.CENTER});
                 // time left until the window renews, then the share used: "3h15 30%"
-                const badge = () => usageBadge(five, resetsAt, Math.floor(Date.now() / 1000));
+                const countdown = this._island.settings.get_boolean('ai-usage-countdown');
+                const badge = () => usageBadge(five, countdown ? resetsAt : null, Math.floor(Date.now() / 1000));
                 const pct = label(badge(), 'dil-live-usage', {ellipsize: false});
                 pct.y_align = Clutter.ActorAlign.CENTER;
                 let tick = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 30, () => {

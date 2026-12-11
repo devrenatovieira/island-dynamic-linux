@@ -7,7 +7,7 @@
  * @param {object|null} t the toast on screen
  * @returns {{preview: boolean, dismissOnLeave: boolean}}
  */
-export function hoverPolicy(t) {
-    const preview = t?.source === 'notification';
+export function hoverPolicy(t, {preview: allowed = true} = {}) {
+    const preview = allowed && t?.source === 'notification';
     return {preview, dismissOnLeave: preview && !t.sticky};
 }

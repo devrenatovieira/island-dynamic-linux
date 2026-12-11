@@ -231,6 +231,11 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
 
         const behaviour = new Adw.PreferencesGroup({title: 'Comportamento'});
         behaviour.add(switchRow(settings, 'expand-on-hover', 'Abrir ao passar o mouse', 'Um clique fixa aberta; avisos com botões não são cobertos'));
+        behaviour.add(switchRow(settings, 'notification-hover-preview', 'Prévia da notificação no mouse', 'Mostra o texto inteiro; some quando o mouse sai'));
+        behaviour.add(switchRow(settings, 'media-hover-solo', 'Mouse no ícone da música abre só o player', 'Sem as outras abas, só a música'));
+        behaviour.add(switchRow(settings, 'marquee-names', 'Nomes longos rolam como letreiro', 'Desligado: o nome é cortado com reticências'));
+        behaviour.add(switchRow(settings, 'home-storage', 'Armazenamento na aba Início', 'Clique nele para ver todos os discos'));
+        behaviour.add(switchRow(settings, 'controls-audio-tiles', 'Saída de áudio e microfone nos controles', 'Logo abaixo de Wi-Fi e Bluetooth'));
         behaviour.add(spinRow(settings, 'hover-delay', 'Atraso do hover (ms)', 0, 2000, 50));
         behaviour.add(spinRow(settings, 'collapse-delay', 'Recolher após sair (ms)', 0, 5000, 50));
         behaviour.add(comboRow(settings, 'scroll-action', 'Rolar sobre a ilha', [
@@ -323,6 +328,8 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         live.add(switchRow(settings, 'enable-sentinel', 'Mascote vigia o sistema', 'Avisa de memória cheia, disco acabando, CPU quente ou travada e serviços com falha'));
         live.add(switchRow(settings, 'enable-media', 'Música', 'Capa + equalizador enquanto toca (qualquer player MPRIS)'));
         live.add(switchRow(settings, 'track-change-toast', 'Avisar troca de faixa'));
+        live.add(switchRow(settings, 'web-video-seek', 'Botões ±10 s em vídeos da web', 'Quando o site não tem próxima/anterior'));
+        live.add(switchRow(settings, 'web-site-icon', 'Ícone do site que está tocando', 'Baixa o favicon do site uma vez e guarda'));
         live.add(switchRow(settings, 'enable-osd', 'Volume e brilho', 'Substitui o pop-up padrão do GNOME'));
         live.add(switchRow(settings, 'enable-notifications', 'Notificações na ilha'));
         live.add(switchRow(settings, 'replace-notification-banners', 'Substituir banners do GNOME', 'Os banners padrão voltam automaticamente em tela cheia'));
@@ -338,6 +345,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
             description: 'Claude Code é detectado sozinho. Para outras IAs use tools/island-agent (veja o README). Tudo é lido localmente.',
         });
         ai.add(switchRow(settings, 'enable-ai', 'Agentes de IA na ilha', 'Mostra quando um agente está trabalhando ou esperando você'));
+        ai.add(switchRow(settings, 'ai-usage-countdown', 'Tempo até renovar o limite de 5 h', 'Na pílula: "3h15 30%" em vez de "5h 30%"'));
         ai.add(switchRow(settings, 'ai-finish-toast', 'Avisar quando um agente termina', 'Não avisa se o terminal dele já está em foco'));
         ai.add(switchRow(settings, 'ai-process-scan', 'Detectar outras IAs pelos processos', 'Codex, Gemini, Aider, OpenCode, Ollama, Cursor, Copilot, Goose, Qwen'));
         ai.add(spinRow(settings, 'ai-usage-interval', 'Atualizar uso de tokens a cada (min)', 1, 120, 1));

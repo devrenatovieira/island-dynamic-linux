@@ -113,7 +113,7 @@ export class AiTab {
             this._content.add_child(listRow({
                 iconActor: new Sparkle({size: 18, color: tool.color, animate: s.state === 'busy'}),
                 title: s.title,
-                marquee: true,
+                marquee: this._island.settings.get_boolean('marquee-names'),
                 subtitle: s.detail && s.state === 'waiting' ? s.detail : sub,
                 trailing: statePill(s.state, tool.color),
                 onClick: () => this._ai.focus(s),

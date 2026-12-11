@@ -93,8 +93,9 @@ export class ControlsTab {
             s.system.nightLight = !s.system.nightLight;
         }});
         this._profile = tile({icon: 'power-profile-balanced-symbolic', title: 'Energia', onToggle: () => s.power?.cycleProfile()});
-        [this._wifi, this._bt, this._out, this._mic, this._dnd, this._dark, this._night, this._profile]
-            .forEach((t, i) => gl.attach(t.actor, i % 2, Math.floor(i / 2), 1, 1));
+        this._grid = gl;
+        this._layoutTiles();
+        island.settings.connectObject('changed::controls-audio-tiles', () => this._layoutTiles(), this);
         this._main.add_child(grid);
 
         // sliders
@@ -178,6 +179,19 @@ export class ControlsTab {
         this._main.show();
         this._sync();
         this._island.relayout();
+    }
+
+    /** Two per row; the output and microphone tiles can be switched off without leaving a hole. */
+    _layoutTiles() {
+        const audio = this._island.settings.get_boolean('controls-audio-tiles');
+        const all = [this._wifi, this._bt, this._out, this._mic, this._dnd, this._dark, this._night, this._profile];
+        for (const t of all) {
+            if (t.actor.get_parent())
+                t.actor.get_parent().remove_child(t.actor);
+        }
+        this._out.actor.visible = this._mic.actor.visible = audio;
+        all.filter(t => audio || (t !== this._out && t !== this._mic))
+            .forEach((t, i) => this._grid.attach(t.actor, i % 2, Math.floor(i / 2), 1, 1));
     }
 
     _sync() {
@@ -319,6 +333,7 @@ export class ControlsTab {
         const s = this._s;
         for (const svc of [s.network, s.bluetooth, s.audio, s.system, s.power])
             svc?.disconnectObject(this);
+        this._island.settings.disconnectObject(this);
         this.actor.destroy();
     }
 }

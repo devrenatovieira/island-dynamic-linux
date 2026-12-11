@@ -18,4 +18,8 @@ export const tests = {
         assertEq(skipMode({canNext: false, canPrevious: false, canSeek: true}), 'seek'),
     'pular: nada disponível': () =>
         assertEq(skipMode({canNext: false, canPrevious: false, canSeek: false}), 'none'),
+    'pulo de 10 s desligado pelo usuário: botões sem ação': () =>
+        assertEq(skipMode({canNext: false, canPrevious: false, canSeek: true}, {seek: false}), 'none'),
+    'pulo desligado não afeta faixas': () =>
+        assertEq(skipMode({canNext: true, canPrevious: true, canSeek: true}, {seek: false}), 'track'),
 };

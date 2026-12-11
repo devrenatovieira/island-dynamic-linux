@@ -37,6 +37,12 @@ export class LiveView {
         this._wallclock = new GnomeDesktop.WallClock({time_only: true});
         this._wallclock.connectObject('notify::clock', () => this._syncClock(), this);
         island.settings.connectObject('changed::show-seconds', () => this._syncTicker(), this);
+        island.settings.connectObject('changed::marquee-names', () => {
+            if (this._spec) {
+                this._spec._dirty = true;
+                this.setActivity(this._spec);
+            }
+        }, this);
     }
 
     /** The time stays on screen while an activity runs (setting clock-in-live). */
@@ -107,7 +113,9 @@ export class LiveView {
         this._left.set_child(spec.left?.() ?? null);
         this._right.set_child(spec.right?.() ?? null);
         const text = spec.center ?? '';
-        this._center.setMaxWidth(spec.marquee ? MARQUEE_W : Infinity);
+        const marquee = spec.marquee && this._island.settings.get_boolean('marquee-names');
+        this._center.setMaxWidth(marquee ? MARQUEE_W : Infinity);
+        this._center.setScrolling(marquee);
         this._center.text = text;
         this._center.visible = Boolean(text);
         this.actor.style_class = text ? 'dil-live dil-live-wide' : 'dil-live';

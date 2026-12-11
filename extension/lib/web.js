@@ -31,8 +31,8 @@ export function siteOf(url) {
  * @param {{canNext: boolean, canPrevious: boolean, canSeek: boolean}} p
  * @returns {'track' | 'seek' | 'none'}
  */
-export function skipMode(p) {
+export function skipMode(p, {seek = true} = {}) {
     if (p.canNext || p.canPrevious)
         return 'track';
-    return p.canSeek ? 'seek' : 'none';
+    return seek && p.canSeek ? 'seek' : 'none';
 }

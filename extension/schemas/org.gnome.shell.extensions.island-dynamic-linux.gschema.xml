@@ -127,6 +127,38 @@
       <default>true</default>
       <summary>Brilho colorido com a cor da capa do álbum</summary>
     </key>
+    <key name="notification-hover-preview" type="b">
+      <default>true</default>
+      <summary>Prévia completa da notificação ao passar o mouse</summary>
+    </key>
+    <key name="media-hover-solo" type="b">
+      <default>true</default>
+      <summary>Mouse no ícone da música abre só o player</summary>
+    </key>
+    <key name="web-video-seek" type="b">
+      <default>true</default>
+      <summary>Botões ±10 s em vídeos da web</summary>
+    </key>
+    <key name="web-site-icon" type="b">
+      <default>true</default>
+      <summary>Ícone do site que está tocando</summary>
+    </key>
+    <key name="home-storage" type="b">
+      <default>true</default>
+      <summary>Armazenamento na aba Início</summary>
+    </key>
+    <key name="marquee-names" type="b">
+      <default>true</default>
+      <summary>Nomes longos rolam como letreiro</summary>
+    </key>
+    <key name="ai-usage-countdown" type="b">
+      <default>true</default>
+      <summary>Tempo até renovar o limite de 5 h na pílula</summary>
+    </key>
+    <key name="controls-audio-tiles" type="b">
+      <default>true</default>
+      <summary>Saída de áudio e microfone nos controles</summary>
+    </key>
     <key name="media-tint" type="b">
       <default>true</default>
       <summary>Ilha na cor da capa do álbum</summary>

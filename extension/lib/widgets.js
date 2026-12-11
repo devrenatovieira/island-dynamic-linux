@@ -459,6 +459,7 @@ class Marquee extends St.Widget {
         this.scrolling = false;
         this._plan = null;
         this._loopId = 0;
+        this._allowScroll = true;
         this.text = text;
         this.connect('notify::mapped', () => this._restart());
         this.connect('destroy', () => this._stop());
@@ -482,6 +483,16 @@ class Marquee extends St.Widget {
         this.queue_relayout();
     }
 
+    /** Off: a text that doesn't fit is cut with an ellipsis instead of scrolling. */
+    setScrolling(on) {
+        if (on === this._allowScroll)
+            return;
+        this._allowScroll = on;
+        this._a.clutter_text.ellipsize = on ? 0 : 3; // Pango.EllipsizeMode.END
+        this._plan = null;
+        this.queue_relayout();
+    }
+
     vfunc_get_preferred_width(forHeight) {
         const [, nat] = this._a.get_preferred_width(forHeight);
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
@@ -499,9 +510,11 @@ class Marquee extends St.Widget {
         const h = box.get_height();
         const child = new Clutter.ActorBox();
         child.set_origin(0, 0);
-        child.set_size(Math.max(trackW, textW), h);
+        child.set_size(this._allowScroll ? Math.max(trackW, textW) : box.get_width(), h);
         this._track.allocate(child);
-        const plan = marqueePlan(textW, box.get_width(), this._opts);
+        const plan = this._allowScroll
+            ? marqueePlan(textW, box.get_width(), this._opts)
+            : marqueePlan(0, box.get_width(), this._opts);
         if (this._plan?.scroll !== plan.scroll || this._plan?.distance !== plan.distance) {
             this._plan = plan;
             // relayout must not happen inside allocate: defer the switch

@@ -9,4 +9,6 @@ export const tests = {
         assertEq(hoverPolicy({kind: 'banner', source: 'notification'}), {preview: true, dismissOnLeave: true}),
     'notificação crítica: prévia mas fica': () =>
         assertEq(hoverPolicy({kind: 'banner', source: 'notification', sticky: true}), {preview: true, dismissOnLeave: false}),
+    'prévia desligada pelo usuário: comportamento antigo': () =>
+        assertEq(hoverPolicy({kind: 'banner', source: 'notification'}, {preview: false}), {preview: false, dismissOnLeave: false}),
 };

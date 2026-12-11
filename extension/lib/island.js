@@ -615,7 +615,14 @@ export class Island extends EventEmitter {
      * The tab an activity's icon opens on its own when the pointer rests on
      * it (the music cover → only the music part), or null.
      */
+    /** What hovering the current toast does (the preview can be switched off). */
+    _toastHoverPolicy() {
+        return hoverPolicy(this._toast, {preview: this._settings.get_boolean('notification-hover-preview')});
+    }
+
     _hoverSoloTab() {
+        if (!this._settings.get_boolean('media-hover-solo'))
+            return null;
         const spec = this._topActivity();
         if (this._view !== this._views.live || !spec?.hoverTab || !this._views.live.pointerOnLeft())
             return null;
@@ -824,7 +831,7 @@ export class Island extends EventEmitter {
         if (!this._expanded)
             this.relayout();
         this._cancelTimers();
-        if (!this._expanded && (this._previewing || hoverPolicy(this._toast).preview)) {
+        if (!this._expanded && (this._previewing || this._toastHoverPolicy().preview)) {
             this._onToastHover(hovered);
             return;
         }
@@ -858,12 +865,12 @@ export class Island extends EventEmitter {
         if (hovered && !this._previewing) {
             this._hoverTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._settings.get_int('hover-delay'), () => {
                 this._hoverTimer = 0;
-                if (this._hovered() && !this._expanded && hoverPolicy(this._toast).preview && !this._drag?.active)
+                if (this._hovered() && !this._expanded && this._toastHoverPolicy().preview && !this._drag?.active)
                     this._startPreview();
                 return GLib.SOURCE_REMOVE;
             });
         } else if (!hovered && this._previewing) {
-            const {dismissOnLeave} = hoverPolicy(this._toast);
+            const {dismissOnLeave} = this._toastHoverPolicy();
             this._clearPreview();
             if (dismissOnLeave) {
                 this.dismissToast();

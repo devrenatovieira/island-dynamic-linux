@@ -109,6 +109,7 @@ export class HomeTab {
         // storage, right under the stats: the system disk, click for every disk
         this._storage = storageCard(() => this._toggleStorage());
         this.actor.add_child(this._storage.actor);
+        island.settings.connectObject('changed::home-storage', () => this._syncStorage(), this);
 
         // shortcuts
         this._chips = new St.BoxLayout({style_class: 'dil-home-chips'});
@@ -157,6 +158,10 @@ export class HomeTab {
     }
 
     async _syncStorage() {
+        const on = this._island.settings.get_boolean('home-storage');
+        this._storage.actor.visible = on;
+        if (!on)
+            return; // switched off: no disk reads either
         const disks = await this._island.services.system?.disks().catch(() => []) ?? [];
         const st = this._storage;
         if (!st)
@@ -312,6 +317,7 @@ export class HomeTab {
         const s = this._island.services;
         for (const svc of [s.power, s.system, s.media, s.ai, s.notifications, s.panel])
             svc?.disconnectObject(this);
+        this._island.settings.disconnectObject(this);
         this.actor.destroy();
     }
 }
