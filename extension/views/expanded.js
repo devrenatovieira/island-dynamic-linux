@@ -77,7 +77,7 @@ export class ExpandedView {
         const system = () => this._island.services.system;
         this._powerBar = new St.BoxLayout({style_class: 'dil-power-bar', x_align: Clutter.ActorAlign.END, visible: false});
         this._powerBar.add_child(pill('Reiniciar', {icon: 'system-reboot-symbolic', onClick: () => system().reboot()}));
-        this._powerBar.add_child(pill('Suspender', {icon: 'media-playback-pause-symbolic', onClick: () => system().suspend()}));
+        this._powerBar.add_child(pill('Suspender', {icon: 'weather-clear-night-symbolic', onClick: () => system().suspend()}));
         this._powerBar.add_child(pill('Desligar', {icon: 'system-shutdown-symbolic', styleClass: 'dil-pill-danger', onClick: () => system().powerOff()}));
         this._pageBox = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'dil-page-box'});
         this.actor.add_child(header);

@@ -108,11 +108,21 @@ export class ControlsTab {
 
         // actions
         const actions = new St.BoxLayout({style_class: 'dil-actions', x_align: Clutter.ActorAlign.CENTER});
-        const act = (icon, name, fn) => actions.add_child(iconButton(icon, {size: 17, styleClass: 'dil-icon-button dil-action', onClick: fn, accessibleName: name}));
-        act('applets-screenshooter-symbolic', 'Captura de tela', () => s.system.screenshot());
-        act('org.gnome.Settings-symbolic', 'Configurações', () => s.system.openSettings());
+        // every action carries its name under the icon, so Suspender is never mistaken for a pause
+        const act = (icon, name, fn) => {
+            const box = new St.BoxLayout({vertical: true, style_class: 'dil-action-content'});
+            const glyph = makeIcon(icon, 17);
+            glyph.x_align = Clutter.ActorAlign.CENTER;
+            box.add_child(glyph);
+            box.add_child(label(name, 'dil-action-label', {ellipsize: false}));
+            const b = new St.Button({style_class: 'dil-icon-button dil-action', child: box, can_focus: true, accessible_name: name});
+            b.connect('clicked', () => fn());
+            actions.add_child(b);
+        };
+        act('applets-screenshooter-symbolic', 'Captura', () => s.system.screenshot());
+        act('org.gnome.Settings-symbolic', 'Ajustes', () => s.system.openSettings());
         act('system-lock-screen-symbolic', 'Bloquear', () => s.system.lock());
-        act('media-playback-pause-symbolic', 'Suspender', () => s.system.suspend());
+        act('weather-clear-night-symbolic', 'Suspender', () => s.system.suspend());
         act('system-reboot-symbolic', 'Reiniciar', () => s.system.reboot());
         act('system-shutdown-symbolic', 'Desligar', () => s.system.powerOff());
         this._main.add_child(actions);
