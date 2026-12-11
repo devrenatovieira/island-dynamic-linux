@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Grumete: the island's little pirate. An original character drawn with Cairo
-// that hops out next to the island whenever something arrives and reacts to
-// it: chatty for notices, worried and waving when something needs you,
-// jumping for joy when a job is done. Click him to open what he is announcing.
+// The island's mascot. By default Grumete, the little pirate: an original
+// character drawn with Cairo that hops out next to the island whenever
+// something arrives and reacts to it: chatty for notices, worried and waving
+// when something needs you, jumping for joy when a job is done. The user can
+// pick another character from characters/ or their own picture instead; those
+// act out the same moods with motion. Click it to open what it announces.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {parseManifest, resolveCharacter} from './profile.js';
 import {hexToRgb} from './utils.js';
+
+const CHAR_DIR = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_child('characters');
 
 const SIZE_W = 86;
 const SIZE_H = 106;
@@ -457,6 +463,74 @@ class PirateArea extends St.DrawingArea {
     }
 });
 
+/** A picture (SVG/PNG) that acts out the moods with motion. */
+const ImageCharacter = GObject.registerClass(
+class ImageCharacter extends St.Widget {
+    _init(path) {
+        super._init({width: SIZE_W, height: SIZE_H, layout_manager: new Clutter.BinLayout()});
+        this._icon = new St.Icon({
+            gicon: new Gio.FileIcon({file: Gio.File.new_for_path(path)}),
+            icon_size: 72,
+            x_expand: true, y_expand: true,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.END,
+        });
+        this._icon.set_pivot_point(0.5, 1);
+        this.add_child(this._icon);
+        this.mood = 'talk';
+        this._t = 0;
+        this._moodStart = 0;
+        this._tick = 0;
+        this._start = GLib.get_monotonic_time();
+        this.connect('notify::mapped', () => (this.mapped ? this._run() : this._stop()));
+        this.connect('destroy', () => this._stop());
+    }
+
+    setMood(mood) {
+        if (mood === this.mood)
+            return;
+        this.mood = mood;
+        this._moodStart = this._t;
+    }
+
+    _run() {
+        if (this._tick)
+            return;
+        this._tick = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 33, () => {
+            this._t = (GLib.get_monotonic_time() - this._start) / 1e6;
+            this._pose();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stop() {
+        if (this._tick)
+            GLib.source_remove(this._tick);
+        this._tick = 0;
+    }
+
+    _pose() {
+        const t = this._t;
+        const since = t - this._moodStart;
+        let rot = 0, dx = 0, dy = 0, scale = 1 + Math.sin(t * 2.4) * 0.03; // idle: breathing
+        if (this.mood === 'talk') {
+            rot = Math.sin(t * 4) * 4;
+            dy = -Math.abs(Math.sin(t * 6)) * 2;
+        } else if (this.mood === 'alert') {
+            dx = Math.sin(t * (since < 0.8 ? 32 : 9)) * (since < 0.8 ? 3 : 1.5);
+            rot = Math.sin(t * 9) * 2;
+        } else if (this.mood === 'happy') {
+            const hop = Math.abs(Math.sin(t * 5));
+            dy = -hop * 10;
+            scale = 1 + hop * 0.12;
+        }
+        const i = this._icon;
+        i.rotation_angle_z = rot;
+        i.translation_x = dx;
+        i.translation_y = dy;
+        i.set_scale(scale, scale);
+    }
+});
+
 export class Mascot {
     constructor(island, settings) {
         this._island = island;
@@ -465,7 +539,13 @@ export class Mascot {
         this._hideId = 0;
         this._rect = null;
 
-        this.actor = new PirateArea();
+        // a fixed frame that owns position, pop-in and clicks; the body inside swaps live
+        this.actor = new St.Widget({
+            width: SIZE_W, height: SIZE_H, reactive: true, track_hover: true,
+            layout_manager: new Clutter.BinLayout(),
+        });
+        this.body = null;
+        this._rebuildBody();
         this.actor.set_pivot_point(0.5, 1);
         this.actor.opacity = 0;
         this.actor.hide();
@@ -474,10 +554,32 @@ export class Mascot {
             return Clutter.EVENT_STOP;
         });
         Main.layoutManager.addTopChrome(this.actor, {trackFullscreen: false});
-        settings.connectObject('changed::enable-mascot', () => {
-            if (!this.enabled)
-                this._hide(true);
-        }, this);
+        settings.connectObject(
+            'changed::enable-mascot', () => {
+                if (!this.enabled)
+                    this._hide(true);
+            },
+            'changed::character', () => this._rebuildBody(),
+            'changed::character-image', () => this._rebuildBody(), this);
+    }
+
+    /** Grumete or a picture, as the settings say; anything broken falls back to Grumete. */
+    _rebuildBody() {
+        let manifest = [];
+        try {
+            const [, bytes] = CHAR_DIR.get_child('characters.json').load_contents(null);
+            manifest = parseManifest(new TextDecoder().decode(bytes));
+        } catch (e) {
+            console.warn(`[ilha] personagens: ${e.message}`);
+        }
+        const choice = resolveCharacter(
+            this._settings.get_string('character'), this._settings.get_string('character-image'),
+            manifest, CHAR_DIR.get_path(), p => GLib.file_test(p, GLib.FileTest.EXISTS));
+        const mood = this.body?.mood ?? 'talk';
+        this.body?.destroy();
+        this.body = choice.type === 'image' ? new ImageCharacter(choice.path) : new PirateArea();
+        this.body.setMood(mood);
+        this.actor.add_child(this.body);
     }
 
     get enabled() {
@@ -495,7 +597,7 @@ export class Mascot {
             GLib.source_remove(this._hideId);
             this._hideId = 0;
         }
-        this.actor.setMood(mood);
+        this.body.setMood(mood);
         if (!this._shown)
             this._popIn();
         else if (mood === 'alert' || mood === 'happy')
@@ -546,7 +648,7 @@ export class Mascot {
     _scheduleHide() {
         if (!this._shown || this._hideId)
             return;
-        this.actor.setMood('idle');
+        this.body.setMood('idle');
         this._hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LINGER_MS, () => {
             this._hideId = 0;
             this._hide();
