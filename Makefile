@@ -5,7 +5,7 @@ DEST      := $(DATA_HOME)/gnome-shell/extensions/$(UUID)
 BIN_DIR   ?= $(HOME)/.local/bin
 DIST      := dist
 
-.PHONY: all schemas install uninstall enable disable pack check clean prefs logs agent
+.PHONY: all schemas install uninstall enable disable pack check test test-shell clean prefs logs agent
 
 all: schemas
 
@@ -19,6 +19,12 @@ check:
 	glib-compile-schemas --strict --dry-run $(SRC)/schemas
 	python3 -I -m py_compile $(SRC)/helpers/ai_usage.py tools/island-agent
 	@echo "ok"
+
+test:
+	gjs -m tests/unit/run.js
+
+test-shell:
+	bash tests/shell/run.sh
 
 install: schemas
 	rm -rf $(DEST)

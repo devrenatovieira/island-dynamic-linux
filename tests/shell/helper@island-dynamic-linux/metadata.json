@@ -1,0 +1,6 @@
+{
+  "uuid": "helper@island-dynamic-linux",
+  "name": "Ilha test helper",
+  "description": "Test-only: enables Eval and exposes Main. Never install in a real session.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

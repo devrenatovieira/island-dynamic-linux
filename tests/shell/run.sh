@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs tests/shell/*.test.js inside an isolated headless GNOME Shell.
+# Each test is a JS expression evaluated via org.gnome.Shell.Eval that must
+# return 'ok'. A first line "// wait: <ms>" makes it async: the runner waits,
+# then reads globalThis.__result (the test must set it to 'ok' or an error).
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+UUID=dynamic-island@island-dynamic-linux
+TMP=$(mktemp -d)
+cleanup() {
+    fusermount3 -u "$TMP/run/doc" 2>/dev/null || fusermount -u "$TMP/run/doc" 2>/dev/null || true
+    rm -rf "$TMP" 2>/dev/null || true
+}
+trap cleanup EXIT
+mkdir -p "$TMP/data" "$TMP/cfg/glib-2.0/settings" "$TMP/run"
+chmod 700 "$TMP/run"
+
+make -s -C "$ROOT" install XDG_DATA_HOME="$TMP/data" NAME=__skip__ >/dev/null
+cp -r "$ROOT/tests/shell/helper@island-dynamic-linux" "$TMP/data/gnome-shell/extensions/"
+printf "[org/gnome/shell]\nenabled-extensions=['helper@island-dynamic-linux', '%s']\ndisable-user-extensions=false\n" "$UUID" \
+    > "$TMP/cfg/glib-2.0/settings/keyfile"
+
+if [ $# -eq 0 ]; then
+    set -- "$ROOT"/tests/shell/*.test.js
+fi
+TESTS=()
+for t in "$@"; do TESTS+=("$(realpath "$t")"); done
+
+export XDG_DATA_HOME="$TMP/data" XDG_CONFIG_HOME="$TMP/cfg" XDG_RUNTIME_DIR="$TMP/run" GSETTINGS_BACKEND=keyfile
+export TMP UUID
+dbus-run-session -- bash -c '
+    gnome-shell --headless --wayland --no-x11 --virtual-monitor 1600x900 >"$TMP/shell.log" 2>&1 &
+    SHELL_PID=$!
+    eval_js() {
+        gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+            --method org.gnome.Shell.Eval "$1" 2>&1 || true
+    }
+    for _ in $(seq 100); do
+        [ "$(eval_js "globalThis.__M?.extensionManager?.lookup(\"$UUID\")?.state === 1 ? \"up\" : \"no\"")" = "(true, '\''\"up\"'\'')" ] && break
+        sleep 0.2
+    done
+    fail=0
+    for t in "$@"; do
+        name=$(basename "$t")
+        out=$(eval_js "$(cat "$t")")
+        wait_ms=$(sed -n "1s|^// wait: *\([0-9]*\).*|\1|p" "$t")
+        if [ -n "$wait_ms" ]; then
+            sleep "$(awk "BEGIN{print $wait_ms/1000}")"
+            out=$(eval_js "globalThis.__result")
+        fi
+        if [ "$out" = "(true, '\''\"ok\"'\'')" ]; then
+            echo "PASS $name"
+        else
+            echo "FAIL $name: $out"
+            fail=1
+        fi
+    done
+    if grep -q "JS ERROR" "$TMP/shell.log"; then
+        echo "--- JS errors in shell log:"; grep -A3 "JS ERROR" "$TMP/shell.log" | head -40
+        fail=1
+    fi
+    kill $SHELL_PID 2>/dev/null; wait $SHELL_PID 2>/dev/null || true
+    exit $fail
+' _ "${TESTS[@]}" 2>"$TMP/session.log"
