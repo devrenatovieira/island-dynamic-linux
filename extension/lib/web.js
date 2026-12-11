@@ -36,3 +36,24 @@ export function skipMode(p, {seek = true} = {}) {
         return 'track';
     return seek && p.canSeek ? 'seek' : 'none';
 }
+
+/** Bigger than this a "favicon" is not worth keeping in the shell's memory. */
+export const FAVICON_MAX = 256 * 1024;
+
+/**
+ * Whether a /favicon.ico download really is an image: many sites answer that
+ * path with an HTML page and status 200. Checked by the file's first bytes.
+ * @param {ArrayLike<number>} head the first bytes (a few dozen are enough)
+ * @param {number} [size] the whole download's size
+ */
+export function isFaviconImage(head, size = head.length) {
+    if (!size || size > FAVICON_MAX || !head.length)
+        return false;
+    const at = (...sig) => sig.every((v, i) => head[i] === v);
+    if (at(0, 0, 1, 0) || at(0x89, 0x50, 0x4e, 0x47) || at(0x47, 0x49, 0x46) || at(0xff, 0xd8, 0xff))
+        return true;
+    const text = String.fromCharCode(...Array.from(head).slice(0, 64)).trimStart().toLowerCase();
+    if (text.startsWith('riff') && text.slice(8, 12) === 'webp')
+        return true;
+    return text.startsWith('<svg') || (text.startsWith('<?xml') && text.includes('<svg'));
+}

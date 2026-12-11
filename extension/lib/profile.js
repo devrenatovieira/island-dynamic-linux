@@ -78,12 +78,14 @@ export function copyCustomImage(file, dataDir) {
     const dir = GLib.build_filenamev([dataDir, 'island-dynamic-linux']);
     GLib.mkdir_with_parents(dir, 0o755);
     const folder = Gio.File.new_for_path(dir);
-    const old = folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
-    for (let info; (info = old.next_file(null));) {
-        if (info.get_name().startsWith('character-'))
-            folder.get_child(info.get_name()).delete(null);
-    }
+    // copy first: if it fails, the current image is still there
     const dest = folder.get_child(`character-${GLib.uuid_string_random()}.${ext}`);
     file.copy(dest, Gio.FileCopyFlags.OVERWRITE, null, null);
+    const old = folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+    for (let info; (info = old.next_file(null));) {
+        const name = info.get_name();
+        if (name.startsWith('character-') && name !== dest.get_basename())
+            folder.get_child(name).delete(null);
+    }
     return dest.get_path();
 }

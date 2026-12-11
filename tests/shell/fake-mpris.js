@@ -47,7 +47,7 @@ const impl = {
     },
     get Metadata() {
         return {
-            'mpris:trackid': new GLib.Variant('o', TRACK),
+            // like some browsers' web video entries: no mpris:trackid at all
             'mpris:length': new GLib.Variant('x', 300e6),
             'xesam:title': new GLib.Variant('s', 'Vídeo de teste'),
             'xesam:url': new GLib.Variant('s', 'https://www.youtube.com/watch?v=teste'),
@@ -71,7 +71,9 @@ const impl = {
         position = Math.max(0, position + offset);
         exported.emit_signal('Seeked', new GLib.Variant('(x)', [position]));
     },
-    SetPosition(_track, pos) {
+    SetPosition(track, pos) {
+        if (track !== TRACK)
+            return; // MPRIS spec: a stale or NoTrack id is silently ignored
         position = pos;
         exported.emit_signal('Seeked', new GLib.Variant('(x)', [position]));
     },

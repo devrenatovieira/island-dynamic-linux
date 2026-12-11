@@ -2,6 +2,8 @@
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
+import {micSource} from '../lib/devices.js';
+
 export class AudioService extends EventEmitter {
     constructor(island) {
         super();
@@ -25,7 +27,7 @@ export class AudioService extends EventEmitter {
 
     _bindSource() {
         this._source?.disconnectObject(this);
-        this._source = this._control.get_default_source();
+        this._source = micSource(this._control.get_default_source());
         this._source?.connectObject('notify::is-muted', () => this.emit('changed'), this);
         this.emit('changed');
         this.emit('devices-changed');

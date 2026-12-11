@@ -287,20 +287,32 @@ export class Player extends EventEmitter {
             this._player?.PreviousAsync().catch(() => {});
     }
 
-    /** Jump forwards/backwards by `seconds` (web videos' ±10 s). */
+    /**
+     * Jump forwards/backwards by `seconds` (web videos' ±10 s). A relative
+     * Seek: SetPosition needs the track id, which some browsers never send.
+     */
     seekBy(seconds) {
+        if (!this._player)
+            return;
         const len = this.length;
-        const target = this.position + seconds;
-        this.seekTo(len > 0 ? Math.min(target, Math.max(0, len - 1)) : target);
+        const pos = this.position;
+        const target = Math.max(0, len > 0 ? Math.min(pos + seconds, Math.max(0, len - 1)) : pos + seconds);
+        this._player.SeekAsync(Math.round((target - pos) * 1e6)).catch(() => {});
+        this._position = Math.round(target * 1e6);
+        this._positionAt = GLib.get_monotonic_time();
     }
 
     seekTo(seconds) {
         if (!this._player)
             return;
         const us = Math.round(Math.max(0, seconds) * 1e6);
-        this._player.SetPositionAsync(this.trackId, us).catch(() => {
-            this._player.SeekAsync(us - Math.round(this.position * 1e6)).catch(() => {});
-        });
+        const delta = us - Math.round(this.position * 1e6); // before _position moves
+        const seek = () => this._player?.SeekAsync(delta).catch(() => {});
+        // without a track id SetPosition is silently ignored (MPRIS spec)
+        if (this.trackId.endsWith('/NoTrack'))
+            seek();
+        else
+            this._player.SetPositionAsync(this.trackId, us).catch(seek);
         this._position = us;
         this._positionAt = GLib.get_monotonic_time();
     }

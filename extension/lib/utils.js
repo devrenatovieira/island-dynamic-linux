@@ -9,6 +9,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {FAVICON_MAX, isFaviconImage} from './web.js';
+
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Gio.File.prototype, 'replace_contents_async');
 Gio._promisify(Gio.File.prototype, 'enumerate_children_async');
@@ -257,21 +259,32 @@ export async function resolveFavicon(site, cancellable = null) {
     if (!site?.host || _faviconMisses.has(site.host))
         return null;
     const dir = GLib.build_filenamev([CACHE_DIR, 'favicons']);
-    const path = GLib.build_filenamev([dir, `${site.host.replace(/[^a-z0-9.-]/gi, '_')}.ico`]);
+    // hashed: the cache folder is not a readable list of every site that played
+    const name = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, site.host, -1).slice(0, 32);
+    const path = GLib.build_filenamev([dir, `${name}.ico`]);
     if (GLib.file_test(path, GLib.FileTest.EXISTS))
         return path;
-    GLib.mkdir_with_parents(dir, 0o700);
     const msg = Soup.Message.new('GET', `${site.origin}/favicon.ico`);
     if (!msg)
         return null;
-    const bytes = await soup().send_and_read_async(msg, GLib.PRIORITY_LOW, cancellable);
-    if (msg.get_status() !== Soup.Status.OK || !bytes.get_size()) {
-        _faviconMisses.add(site.host); // don't ask again this session
+    try {
+        const bytes = await soup().send_and_read_async(msg, GLib.PRIORITY_LOW, cancellable);
+        const size = bytes.get_size();
+        const data = size && size <= FAVICON_MAX ? bytes.toArray() : null;
+        // many sites answer /favicon.ico with an HTML page and status 200
+        if (msg.get_status() !== Soup.Status.OK || !data || !isFaviconImage(data.subarray(0, 64), size)) {
+            _faviconMisses.add(site.host); // don't ask again this session
+            return null;
+        }
+        GLib.mkdir_with_parents(dir, 0o700);
+        await Gio.File.new_for_path(path).replace_contents_async(data, null, false,
+            Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
+        return path;
+    } catch (e) {
+        if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+            _faviconMisses.add(site.host); // offline or refused: not again this session
         return null;
     }
-    await Gio.File.new_for_path(path).replace_contents_async(bytes.toArray(), null, false,
-        Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
-    return path;
 }
 
 /** A vivid representative colour of an image, as #rrggbb (null if unreadable). */

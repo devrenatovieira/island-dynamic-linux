@@ -459,10 +459,17 @@ class Marquee extends St.Widget {
         this.scrolling = false;
         this._plan = null;
         this._loopId = 0;
+        this._idleId = 0;
         this._allowScroll = true;
         this.text = text;
         this.connect('notify::mapped', () => this._restart());
-        this.connect('destroy', () => this._stop());
+        this.connect('destroy', () => {
+            this._stop();
+            if (this._idleId)
+                GLib.source_remove(this._idleId);
+            this._idleId = 0;
+            this._track = null; // late callbacks see a dead sign and do nothing
+        });
     }
 
     get text() {
@@ -518,7 +525,8 @@ class Marquee extends St.Widget {
         if (this._plan?.scroll !== plan.scroll || this._plan?.distance !== plan.distance) {
             this._plan = plan;
             // relayout must not happen inside allocate: defer the switch
-            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._idleId ||= GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._idleId = 0;
                 this._restart();
                 return GLib.SOURCE_REMOVE;
             });

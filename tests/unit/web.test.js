@@ -1,5 +1,5 @@
 import {assertEq} from './assert.js';
-import {siteOf, skipMode} from '../../extension/lib/web.js';
+import {FAVICON_MAX, isFaviconImage, siteOf, skipMode} from '../../extension/lib/web.js';
 
 export const tests = {
     'site: youtube sem www': () =>
@@ -22,4 +22,22 @@ export const tests = {
         assertEq(skipMode({canNext: false, canPrevious: false, canSeek: true}, {seek: false}), 'none'),
     'pulo desligado não afeta faixas': () =>
         assertEq(skipMode({canNext: true, canPrevious: true, canSeek: true}, {seek: false}), 'track'),
+    'favicon: ICO, PNG, GIF, JPEG, SVG e WebP são imagens': () => {
+        const b = t => [...t].map(c => c.charCodeAt(0));
+        assertEq(isFaviconImage([0, 0, 1, 0, 1, 0]), true);
+        assertEq(isFaviconImage([0x89, 0x50, 0x4e, 0x47, 13, 10]), true);
+        assertEq(isFaviconImage(b('GIF89a')), true);
+        assertEq(isFaviconImage([0xff, 0xd8, 0xff, 0xe0]), true);
+        assertEq(isFaviconImage(b('<?xml version="1.0"?><svg')), true);
+        assertEq(isFaviconImage(b('  <svg xmlns')), true);
+        assertEq(isFaviconImage(b('RIFF\0\0\0\0WEBP')), true);
+    },
+    'favicon: página HTML (soft 404) não é imagem': () => {
+        const b = t => [...t].map(c => c.charCodeAt(0));
+        assertEq(isFaviconImage(b('<!DOCTYPE html><html>')), false);
+        assertEq(isFaviconImage(b('<html><head>')), false);
+        assertEq(isFaviconImage([]), false);
+    },
+    'favicon: grande demais é recusado': () =>
+        assertEq(isFaviconImage([0x89, 0x50, 0x4e, 0x47], FAVICON_MAX + 1), false),
 };

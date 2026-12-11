@@ -40,8 +40,10 @@
     globalThis.__result = 'pendente';
     const favDir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'island-dynamic-linux', 'favicons']);
     GLib.mkdir_with_parents(favDir, 0o700);
+    // the cache names files by a hash of the host (no readable list of sites)
+    const favName = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, 'youtube.com', -1).slice(0, 32);
     Gio.File.new_for_path('@ROOT@/extension/characters/grumete.png')
-        .copy(Gio.File.new_for_path(`${favDir}/youtube.com.ico`), Gio.FileCopyFlags.OVERWRITE, null, null);
+        .copy(Gio.File.new_for_path(`${favDir}/${favName}.ico`), Gio.FileCopyFlags.OVERWRITE, null, null);
     move(5, 880);
     // real agents and the system watcher on this machine would cover the music
     isl.settings.set_boolean('enable-ai', false);
@@ -55,7 +57,7 @@
         const p = isl.services.media.active;
         check(p, 'player não detectado');
         check(p.site?.host === 'youtube.com', `site: ${JSON.stringify(p.site)}`);
-        check(p.siteIcon?.endsWith('/favicons/youtube.com.ico'), `ícone do site: ${p.siteIcon}`);
+        check(p.siteIcon?.endsWith(`/favicons/${favName}.ico`), `ícone do site: ${p.siteIcon}`);
         isl.expand('media', {modal: false});
     });
     step(600, () => {
@@ -74,6 +76,11 @@
     step(500, () => {
         const d = position() - globalThis.__pos0;
         check(Math.abs(d) < 3e6, `voltar 10 s: diferença ${d / 1e6}s`);
+        // dragging the seek bar works without a track id too
+        isl.services.media.active.seekTo(120);
+    });
+    step(500, () => {
+        check(Math.abs(position() - 120e6) < 3e6, `barra de progresso foi para ${position() / 1e6}s`);
         isl.collapse();
     });
     // pointer on the music icon: only the music part opens
