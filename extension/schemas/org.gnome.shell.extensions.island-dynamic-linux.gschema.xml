@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.island-dynamic-linux.Position">
+    <value nick="panel" value="0"/>
+    <value nick="below-panel" value="1"/>
+    <value nick="top-edge" value="2"/>
+    <value nick="free" value="3"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.island-dynamic-linux.IdleContent">
+    <value nick="clock" value="0"/>
+    <value nick="clock-date" value="1"/>
+    <value nick="empty" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.island-dynamic-linux.Motion">
+    <value nick="smooth" value="0"/>
+    <value nick="normal" value="1"/>
+    <value nick="snappy" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.island-dynamic-linux.ScrollAction">
+    <value nick="volume" value="0"/>
+    <value nick="tracks" value="1"/>
+    <value nick="none" value="2"/>
+  </enum>
+
+  <schema id="org.gnome.shell.extensions.island-dynamic-linux" path="/org/gnome/shell/extensions/island-dynamic-linux/">
+    <!-- Geral -->
+    <key name="position" enum="org.gnome.shell.extensions.island-dynamic-linux.Position">
+      <default>'panel'</default>
+      <summary>Onde a ilha fica</summary>
+    </key>
+    <key name="vertical-offset" type="i">
+      <range min="-20" max="80"/>
+      <default>0</default>
+      <summary>Deslocamento vertical extra (px)</summary>
+    </key>
+    <key name="free-x" type="d">
+      <range min="0" max="1"/>
+      <default>0.5</default>
+      <summary>Posição livre: centro horizontal (fração da tela)</summary>
+    </key>
+    <key name="free-y" type="d">
+      <range min="0" max="1"/>
+      <default>0.04</default>
+      <summary>Posição livre: centro vertical (fração da tela)</summary>
+    </key>
+    <key name="monitor" type="s">
+      <default>''</default>
+      <summary>Tela da ilha (conector, ex.: DP-1; vazio = tela principal)</summary>
+    </key>
+    <key name="hide-system-icons" type="b">
+      <default>true</default>
+      <summary>Esconder os ícones do sistema no canto do painel (Wi-Fi, som, bateria); a ilha assume</summary>
+    </key>
+    <key name="hide-tray-icons" type="b">
+      <default>true</default>
+      <summary>Levar os ícones de apps da bandeja (e teclado/acessibilidade) para dentro da ilha</summary>
+    </key>
+    <key name="idle-status-icons" type="b">
+      <default>true</default>
+      <summary>Mostrar Wi-Fi, som e bateria na ilha em repouso</summary>
+    </key>
+    <key name="replace-date-menu" type="b">
+      <default>true</default>
+      <summary>A ilha substitui a central de notificações/calendário do GNOME (relógio e Super+V)</summary>
+    </key>
+    <key name="clock-in-live" type="b">
+      <default>true</default>
+      <summary>Mostrar o horário também durante atividades ao vivo</summary>
+    </key>
+    <key name="show-seconds" type="b">
+      <default>false</default>
+      <summary>Mostrar segundos no relógio da ilha</summary>
+    </key>
+    <key name="idle-content" enum="org.gnome.shell.extensions.island-dynamic-linux.IdleContent">
+      <default>'clock'</default>
+      <summary>Conteúdo da ilha em repouso</summary>
+    </key>
+    <key name="hide-panel-clock" type="b">
+      <default>true</default>
+      <summary>Esconder o relógio do painel (a ilha assume)</summary>
+    </key>
+    <key name="show-in-fullscreen" type="b">
+      <default>false</default>
+      <summary>Mostrar a ilha sobre apps em tela cheia</summary>
+    </key>
+    <key name="expand-on-hover" type="b">
+      <default>true</default>
+      <summary>Expandir ao passar o mouse</summary>
+    </key>
+    <key name="hover-delay" type="i">
+      <range min="0" max="2000"/>
+      <default>220</default>
+      <summary>Atraso para expandir no hover (ms)</summary>
+    </key>
+    <key name="collapse-delay" type="i">
+      <range min="0" max="5000"/>
+      <default>450</default>
+      <summary>Atraso para recolher ao sair com o mouse (ms)</summary>
+    </key>
+    <key name="scroll-action" enum="org.gnome.shell.extensions.island-dynamic-linux.ScrollAction">
+      <default>'volume'</default>
+      <summary>Ação da rolagem sobre a ilha recolhida</summary>
+    </key>
+    <key name="toggle-shortcut" type="as">
+      <default><![CDATA[['<Super><Alt>i']]]></default>
+      <summary>Atalho para abrir/fechar a ilha</summary>
+    </key>
+    <key name="apps-shortcut" type="as">
+      <default><![CDATA[['<Super><Alt>a']]]></default>
+      <summary>Atalho para abrir a troca de apps</summary>
+    </key>
+    <key name="assistant-shortcut" type="as">
+      <default><![CDATA[['<Super><Alt>g']]]></default>
+      <summary>Atalho para o check-up do Grumete</summary>
+    </key>
+
+    <!-- Visual -->
+    <key name="motion" enum="org.gnome.shell.extensions.island-dynamic-linux.Motion">
+      <default>'normal'</default>
+      <summary>Personalidade da animação de mola</summary>
+    </key>
+    <key name="accent-color" type="s">
+      <default>'#0a84ff'</default>
+      <summary>Cor de destaque</summary>
+    </key>
+    <key name="media-glow" type="b">
+      <default>true</default>
+      <summary>Brilho colorido com a cor da capa do álbum</summary>
+    </key>
+    <key name="island-opacity" type="i">
+      <range min="60" max="100"/>
+      <default>100</default>
+      <summary>Opacidade do fundo da ilha (%)</summary>
+    </key>
+
+    <!-- Atividades -->
+    <key name="enable-media" type="b"><default>true</default><summary>Música/MPRIS</summary></key>
+    <key name="track-change-toast" type="b"><default>false</default><summary>Avisar quando a faixa muda</summary></key>
+    <key name="enable-osd" type="b"><default>true</default><summary>Substituir OSD de volume/brilho</summary></key>
+    <key name="enable-notifications" type="b"><default>true</default><summary>Mostrar notificações na ilha</summary></key>
+    <key name="replace-notification-banners" type="b"><default>true</default><summary>Substituir os banners do GNOME</summary></key>
+    <key name="enable-battery" type="b"><default>true</default><summary>Avisos de bateria</summary></key>
+    <key name="enable-bluetooth" type="b"><default>true</default><summary>Avisos de Bluetooth</summary></key>
+    <key name="enable-network" type="b"><default>true</default><summary>Avisos de rede</summary></key>
+    <key name="enable-recording" type="b"><default>true</default><summary>Indicador de gravação de tela</summary></key>
+    <key name="enable-sentinel" type="b"><default>true</default><summary>Grumete vigia memória, disco, temperatura e serviços</summary></key>
+    <key name="enable-mascot" type="b"><default>true</default><summary>Grumete, o piratinha que avisa</summary></key>
+    <key name="enable-timer" type="b"><default>true</default><summary>Timer</summary></key>
+    <key name="enable-ai" type="b"><default>true</default><summary>Atividade de agentes de IA</summary></key>
+    <key name="ai-finish-toast" type="b"><default>true</default><summary>Avisar quando um agente termina</summary></key>
+    <key name="ai-usage-interval" type="i">
+      <range min="1" max="120"/>
+      <default>10</default>
+      <summary>Intervalo de atualização do uso de IA (min)</summary>
+    </key>
+    <key name="ai-process-scan" type="b"><default>true</default><summary>Detectar processos de IA (Codex, Gemini, Ollama...)</summary></key>
+
+    <!-- Abas -->
+    <key name="tabs" type="as">
+      <default><![CDATA[['home', 'media', 'apps', 'controls', 'ai', 'notifications', 'timer']]]></default>
+      <summary>Abas visíveis e ordem</summary>
+    </key>
+
+    <!-- Estado -->
+    <key name="timer-last-minutes" type="i"><default>25</default><summary>Último timer usado</summary></key>
+  </schema>
+</schemalist>

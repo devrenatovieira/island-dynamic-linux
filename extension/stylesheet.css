@@ -1,0 +1,297 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Ilha Dinâmica — St stylesheet. The island background, radius and glow are
+ * animated from JS (lib/island.js); everything inside is styled here. */
+
+/* ------------------------------------------------------------------ shell */
+.dil-island { color: #ffffff; font-feature-settings: "tnum"; }
+.dil-island-bg { background-color: #000000; border-radius: 15px; }
+
+.dil-bubble {
+  background-color: #000000;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  color: #ffffff;
+}
+.dil-bubble:hover { background-color: #111111; }
+
+/* ------------------------------------------------------------------- idle */
+.dil-idle { height: 30px; min-width: 120px; padding: 0 18px; spacing: 8px; }
+.dil-idle-empty { min-width: 128px; padding: 0; }
+.dil-idle-clock { font-size: 13.5px; font-weight: 700; color: #ffffff; }
+.dil-dot { width: 6px; height: 6px; border-radius: 3px; }
+.dil-dot-unread { background-color: #0a84ff; }
+.dil-dot-ai { background-color: #ff9f0a; }
+
+/* ------------------------------------------------------------------- live */
+.dil-live { height: 30px; min-width: 210px; padding: 0 9px 0 6px; spacing: 10px; }
+.dil-live-wide { min-width: 250px; }
+.dil-live-left, .dil-live-right { min-width: 22px; }
+.dil-live-center { font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,0.88); max-width: 170px; }
+.dil-live-timer { font-size: 13px; font-weight: 700; color: #ff9f0a; }
+.dil-live-rec { color: #ff453a; }
+.dil-ring-icon { color: #ff9f0a; }
+.dil-cover-fallback { color: rgba(255,255,255,0.7); }
+
+/* ------------------------------------------------------------------ toast */
+.dil-toast { spacing: 12px; }
+.dil-toast-banner { min-width: 330px; max-width: 420px; min-height: 58px; padding: 10px 18px 10px 10px; }
+.dil-toast-osd { min-width: 270px; height: 34px; padding: 0 16px 0 10px; spacing: 10px; }
+.dil-toast-icon { width: 38px; height: 38px; border-radius: 19px; }
+.dil-toast-icon-osd { width: 24px; height: 24px; border-radius: 0; background-color: transparent; }
+.dil-toast-text { spacing: 1px; }
+.dil-toast-title { font-size: 13.5px; font-weight: 700; color: #ffffff; }
+.dil-toast-subtitle { font-size: 12px; color: rgba(255,255,255,0.68); }
+.dil-toast-value { font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,0.9); min-width: 34px; text-align: right; }
+
+/* --------------------------------------------------------------- expanded */
+.dil-expanded { width: 452px; padding: 14px 16px 16px 16px; spacing: 10px; }
+.dil-expanded-header { spacing: 8px; }
+.dil-expanded-title { font-size: 15px; font-weight: 800; color: #ffffff; padding-left: 4px; }
+.dil-tabbar { spacing: 2px; background-color: rgba(255,255,255,0.07); border-radius: 999px; padding: 3px; }
+.dil-tab { width: 30px; height: 26px; border-radius: 999px; color: rgba(255,255,255,0.55); transition-duration: 150ms; }
+.dil-tab:hover { color: #ffffff; background-color: rgba(255,255,255,0.08); }
+.dil-tab:checked { color: #000000; background-color: #ffffff; }
+.dil-power-bar { spacing: 6px; padding-top: 8px; }
+.dil-tab:focus { box-shadow: inset 0 0 0 2px rgba(10,132,255,0.8); }
+.dil-tab-badge {
+  width: 7px; height: 7px; border-radius: 4px; background-color: #ff453a;
+  margin: 3px 5px 0 0;
+}
+.dil-window-badge { margin: 0 0 4px 4px; }
+.dil-page { spacing: 10px; }
+
+/* ------------------------------------------------------------ primitives */
+.dil-card { background-color: rgba(255,255,255,0.07); border-radius: 18px; padding: 12px 14px; spacing: 6px; }
+.dil-section-title { font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.5); padding: 4px 4px 0 4px; }
+.dil-dim-label { font-size: 11.5px; color: rgba(255,255,255,0.5); }
+.dil-dim { color: rgba(255,255,255,0.5); }
+
+.dil-icon-button {
+  border-radius: 999px; padding: 7px; color: rgba(255,255,255,0.85);
+  transition-duration: 120ms;
+}
+.dil-icon-button:hover { background-color: rgba(255,255,255,0.12); color: #ffffff; }
+.dil-icon-button:active { background-color: rgba(255,255,255,0.2); }
+.dil-icon-button:focus { box-shadow: inset 0 0 0 2px rgba(10,132,255,0.8); }
+
+.dil-pill { border-radius: 999px; padding: 5px 11px; background-color: rgba(255,255,255,0.09); color: #ffffff; }
+.dil-pill:hover { background-color: rgba(255,255,255,0.16); }
+.dil-pill:checked { background-color: #ffffff; color: #000000; }
+.dil-pill-content { spacing: 6px; }
+.dil-pill-label { font-size: 12px; font-weight: 600; }
+.dil-chip-media { max-width: 150px; }
+
+.dil-list { spacing: 2px; }
+.dil-list-row { border-radius: 14px; padding: 8px 10px; color: #ffffff; }
+.dil-list-row:hover { background-color: rgba(255,255,255,0.08); }
+.dil-list-row.active { background-color: rgba(10,132,255,0.16); }
+.dil-list-row-content { spacing: 11px; }
+.dil-list-row-icon { color: rgba(255,255,255,0.85); }
+.dil-list-row-title { font-size: 13px; font-weight: 600; }
+.dil-list-row-subtitle { font-size: 11.5px; color: rgba(255,255,255,0.55); }
+.dil-row-trailing { spacing: 6px; }
+.dil-check { color: #0a84ff; }
+
+.dil-empty { padding: 18px 8px; spacing: 4px; }
+.dil-empty-icon { color: rgba(255,255,255,0.3); }
+.dil-empty-title { font-size: 13.5px; font-weight: 700; color: rgba(255,255,255,0.85); text-align: center; }
+.dil-empty-subtitle { font-size: 11.5px; color: rgba(255,255,255,0.5); text-align: center; max-width: 340px; }
+
+.dil-slider { height: 20px; -barlevel-height: 6px; -barlevel-background-color: rgba(255,255,255,0.18);
+  -barlevel-active-background-color: #ffffff; -slider-handle-radius: 8px; color: #ffffff; }
+.dil-scroll { }
+
+/* -------------------------------------------------------------------- home */
+.dil-home-top { padding: 2px 4px 4px 4px; }
+.dil-home-time { font-size: 44px; font-weight: 800; color: #ffffff; }
+.dil-home-date { font-size: 13px; color: rgba(255,255,255,0.6); }
+.dil-home-battery { spacing: 10px; }
+.dil-home-battery-text { spacing: 1px; }
+.dil-home-battery-state { font-size: 12.5px; font-weight: 700; text-align: right; }
+.dil-home-battery-time { font-size: 11px; color: rgba(255,255,255,0.55); text-align: right; }
+.dil-home-battery-pct { font-size: 13px; font-weight: 800; }
+.dil-stats { spacing: 8px; }
+.dil-stat { padding: 10px 12px; spacing: 7px; }
+.dil-stat-head { spacing: 5px; }
+.dil-stat-icon { color: rgba(255,255,255,0.55); }
+.dil-stat-title { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,0.6); }
+.dil-stat-value { font-size: 13px; font-weight: 800; }
+.dil-stat-sub { font-size: 11px; color: rgba(255,255,255,0.5); }
+.dil-home-chips { spacing: 6px; }
+
+/* ------------------------------------------------------------------- media */
+.dil-media { spacing: 8px; }
+.dil-cover { box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+.dil-media-head { spacing: 14px; padding: 2px 2px 4px 2px; }
+.dil-media-meta { spacing: 2px; }
+.dil-media-title { font-size: 16px; font-weight: 800; }
+.dil-media-artist { font-size: 13px; color: rgba(255,255,255,0.65); }
+.dil-media-source { spacing: 6px; padding-top: 4px; }
+.dil-media-source-label { font-size: 11.5px; color: rgba(255,255,255,0.45); }
+.dil-media-times { padding: 0 2px; }
+.dil-media-time { font-size: 11px; color: rgba(255,255,255,0.5); }
+.dil-media-controls { spacing: 14px; padding: 2px 0; }
+.dil-transport { padding: 9px; }
+.dil-play { padding: 13px; background-color: #30d158; color: #000000; }
+.dil-play:hover { color: #000000; }
+.dil-media-volume { spacing: 6px; padding: 0 2px; }
+.dil-media-players { spacing: 8px; padding-top: 2px; }
+.dil-player-chip { border-radius: 999px; padding: 6px; background-color: rgba(255,255,255,0.07); }
+.dil-player-chip:hover { background-color: rgba(255,255,255,0.14); }
+.dil-player-chip.active { background-color: rgba(255,255,255,0.22); }
+
+/* -------------------------------------------------------------------- apps */
+.dil-apps { spacing: 12px; }
+.dil-apps-dock { spacing: 4px; background-color: rgba(255,255,255,0.06); border-radius: 18px; padding: 6px 8px; }
+.dil-dock-button { border-radius: 12px; padding: 4px 4px 2px 4px; }
+.dil-dock-button:hover { background-color: rgba(255,255,255,0.12); }
+.dil-dock-item { spacing: 3px; }
+.dil-dock-dot { width: 4px; height: 4px; border-radius: 2px; background-color: rgba(255,255,255,0.75); }
+.dil-window-button { border-radius: 14px; padding: 6px; }
+.dil-window-button:hover { background-color: rgba(255,255,255,0.1); }
+.dil-window-button:focus { box-shadow: inset 0 0 0 2px rgba(10,132,255,0.8); }
+.dil-window-tile { spacing: 5px; }
+.dil-window-tile.other-workspace { opacity: 0.72; }
+.dil-window-tile.minimized { opacity: 0.55; }
+.dil-thumb { border-radius: 10px; background-color: rgba(255,255,255,0.05); }
+.dil-window-title { font-size: 11.5px; color: rgba(255,255,255,0.8); text-align: center; }
+.dil-window-num {
+  font-size: 10px; font-weight: 800; color: rgba(255,255,255,0.85);
+  background-color: rgba(0,0,0,0.6); border-radius: 6px; padding: 1px 5px; margin: 4px;
+}
+
+/* ---------------------------------------------------------------- controls */
+.dil-controls { spacing: 10px; }
+.dil-tiles { }
+.dil-tile-outer { spacing: 2px; }
+.dil-tile {
+  border-radius: 16px 0 0 16px; padding: 9px 10px; background-color: rgba(255,255,255,0.09);
+  color: #ffffff; transition-duration: 150ms;
+}
+.dil-tile-outer .dil-tile:last-child { border-radius: 16px; }
+.dil-tile:hover { background-color: rgba(255,255,255,0.15); }
+.dil-tile:checked { background-color: #0a84ff; }
+.dil-tile:checked:hover { background-color: #3395ff; }
+.dil-tile-more { border-radius: 0 16px 16px 0; padding: 9px 9px; background-color: rgba(255,255,255,0.09); }
+.dil-tile-more:checked { background-color: #0a84ff; }
+.dil-tile-content { spacing: 10px; }
+.dil-tile-title { font-size: 12.5px; font-weight: 700; }
+.dil-tile-sub { font-size: 11px; color: rgba(255,255,255,0.7); }
+.dil-sliders { spacing: 4px; padding: 8px 12px; }
+.dil-slider-row { spacing: 8px; }
+.dil-slider-icon { color: rgba(255,255,255,0.85); padding: 0 7px; }
+.dil-actions { spacing: 10px; }
+.dil-action { background-color: rgba(255,255,255,0.08); padding: 10px; }
+.dil-sub-head { spacing: 6px; }
+.dil-sub-title { font-size: 13.5px; font-weight: 800; }
+
+/* ---------------------------------------------------------------------- ai */
+.dil-ai-content { spacing: 6px; }
+.dil-ai-section-head { spacing: 8px; }
+.dil-agent-row.waiting { background-color: rgba(255,159,10,0.12); }
+.dil-state { border-radius: 999px; padding: 3px 9px; spacing: 4px; background-color: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6); }
+.dil-state-waiting { background-color: rgba(255,159,10,0.18); color: #ff9f0a; }
+.dil-state-label { font-size: 11px; font-weight: 700; }
+.dil-usage { spacing: 8px; }
+.dil-usage-top { spacing: 8px; }
+.dil-usage-name { font-size: 13.5px; font-weight: 800; }
+.dil-usage-nums { spacing: 12px; }
+.dil-usage-big { font-size: 30px; font-weight: 800; }
+.dil-usage-side { spacing: 2px; min-width: 170px; }
+.dil-usage-k { font-size: 11.5px; color: rgba(255,255,255,0.55); }
+.dil-usage-v { font-size: 12px; font-weight: 700; }
+.dil-usage-split { font-size: 11.5px; color: rgba(255,255,255,0.6); }
+.dil-usage-days { spacing: 4px; }
+.dil-usage-day { font-size: 10px; color: rgba(255,255,255,0.45); text-align: center; }
+.dil-ai-footer { padding: 0 4px; spacing: 6px; }
+
+/* ----------------------------------------------------------- notifications */
+.dil-notif-head { spacing: 6px; padding: 0 2px; }
+.dil-notif-button { border-radius: 16px; padding: 10px; background-color: rgba(255,255,255,0.06); margin-bottom: 4px; }
+.dil-notif-button:hover { background-color: rgba(255,255,255,0.11); }
+.dil-notif { spacing: 11px; }
+.dil-notif-icon { padding-top: 2px; }
+.dil-notif-app { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); }
+.dil-notif-time { font-size: 11px; color: rgba(255,255,255,0.4); }
+.dil-notif-title { font-size: 13px; font-weight: 700; }
+.dil-notif-body { font-size: 12px; color: rgba(255,255,255,0.7); }
+.dil-notif-close { padding: 4px; }
+
+/* ------------------------------------------------------------------- timer */
+.dil-timer-main { spacing: 18px; padding: 4px; }
+.dil-timer-time { font-size: 28px; font-weight: 800; }
+.dil-timer-label { font-size: 11.5px; color: rgba(255,255,255,0.55); }
+.dil-timer-side { spacing: 14px; }
+.dil-timer-controls { spacing: 6px; }
+.dil-timer-play { background-color: #ff9f0a; }
+.dil-timer-modes { spacing: 6px; }
+.dil-timer-presets { spacing: 6px; }
+
+/* ------------------------------------------------- rich toasts & prompts */
+.dil-toast-row { spacing: 12px; }
+.dil-toast-rich { min-width: 400px; max-width: 452px; padding: 12px 14px 14px 12px; spacing: 10px; }
+.dil-toast-close { padding: 4px; color: rgba(255,255,255,0.55); }
+.dil-toast-detail {
+  font-family: monospace; font-size: 11.5px; color: rgba(255,255,255,0.85);
+  background-color: rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 10px; max-height: 84px;
+}
+.dil-toast-actions { spacing: 8px; }
+.dil-toast-action {
+  border-radius: 999px; padding: 7px 12px; font-size: 12.5px; font-weight: 700;
+  color: #ffffff; background-color: rgba(255,255,255,0.12);
+}
+.dil-toast-action:hover { background-color: rgba(255,255,255,0.2); }
+.dil-toast-action-primary { color: #000000; }
+.dil-toast-action-primary:hover { opacity: 0.9; }
+.dil-toast-action-danger { background-color: rgba(255,69,58,0.22); color: #ff6961; }
+.dil-toast-action-danger:hover { background-color: rgba(255,69,58,0.34); }
+.dil-toast-choices { spacing: 4px; }
+.dil-choice { border-radius: 12px; padding: 7px 10px; background-color: rgba(255,255,255,0.07); color: #ffffff; }
+.dil-choice:hover { background-color: rgba(255,255,255,0.14); }
+.dil-choice-content { spacing: 10px; }
+.dil-choice-key {
+  font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.6);
+  background-color: rgba(255,255,255,0.1); border-radius: 6px; padding: 1px 6px;
+}
+.dil-choice-label { font-size: 12.5px; font-weight: 700; }
+.dil-choice-desc { font-size: 11.5px; color: rgba(255,255,255,0.6); }
+.dil-notif-actions { spacing: 6px; padding-top: 6px; }
+
+/* ------------------------------------------------- status, tray, limits */
+.dil-idle-status { spacing: 7px; padding-left: 4px; }
+.dil-idle-icon { color: rgba(255,255,255,0.88); }
+.dil-idle-battery { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.88); }
+.dil-idle-battery.dil-low { color: #ff453a; }
+.dil-live-clock { font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,0.92); }
+
+.dil-tray { spacing: 4px; padding: 2px 4px; }
+.dil-tray-title { font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.5); padding-right: 4px; }
+.dil-tray-button { border-radius: 10px; padding: 5px 7px; }
+.dil-tray-button:hover { background-color: rgba(255,255,255,0.12); }
+.dil-pill-danger { background-color: rgba(255,69,58,0.22); color: #ff6961; }
+.dil-pill-danger:hover { background-color: rgba(255,69,58,0.35); }
+
+.dil-limits { spacing: 3px; }
+.dil-limit-row { spacing: 10px; }
+.dil-limit-label { font-size: 12.5px; font-weight: 700; min-width: 64px; }
+.dil-limit-value { font-size: 13px; font-weight: 800; min-width: 40px; text-align: right; }
+.dil-limit-sub { font-size: 11px; color: rgba(255,255,255,0.5); padding-left: 74px; }
+
+/* GNOME calendar inside the island: always light-on-dark */
+.dil-calendar { color: #ffffff; margin-bottom: 2px; }
+.dil-calendar .calendar-month-header { padding: 0 0 4px 0; }
+.dil-calendar .calendar-month-label { color: #ffffff; font-weight: 800; }
+.dil-calendar .pager-button { color: #ffffff; background-color: transparent; border-radius: 999px; }
+.dil-calendar .pager-button:hover { background-color: rgba(255,255,255,0.12); }
+.dil-calendar .calendar-day-heading { color: rgba(255,255,255,0.5); }
+.dil-calendar .calendar-day { color: #ffffff; background-color: transparent; border-radius: 999px; }
+.dil-calendar .calendar-day:hover { background-color: rgba(255,255,255,0.12); }
+.dil-calendar .calendar-weekend { color: rgba(255,255,255,0.75); }
+.dil-calendar .calendar-other-month { color: rgba(255,255,255,0.3); }
+.dil-calendar .calendar-today { background-color: #0a84ff; color: #ffffff; font-weight: 800; }
+.dil-calendar .calendar-day:selected { background-color: rgba(255,255,255,0.22); }
+.dil-calendar .calendar-week-number { color: rgba(255,255,255,0.4); background-color: transparent; }
+.dil-media-intro-icon { color: rgba(255,255,255,0.9); }
+.dil-live-ai-right { spacing: 7px; }
+.dil-live-usage { font-size: 11.5px; font-weight: 800; }
+.dil-calendar .calendar-day-heading, .dil-calendar .calendar-month-label { background-color: transparent; }

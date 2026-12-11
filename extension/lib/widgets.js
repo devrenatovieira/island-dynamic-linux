@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Small hand-drawn widgets shared by the views.
+
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+
+import {hexToRgb, makeIcon} from './utils.js';
+
+function setSource(cr, hex, alpha = 1) {
+    const [r, g, b] = hexToRgb(hex);
+    cr.setSourceRGBA(r / 255, g / 255, b / 255, alpha);
+}
+
+function roundedRect(cr, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    cr.newSubPath();
+    cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+    cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+    cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+    cr.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI);
+    cr.closePath();
+}
+
+// Ornaments rest while nobody is looking: after IDLE_MS without input every
+// animated widget stops asking for frames until the user is back. The watches
+// exist only while some animated widget is on screen.
+const IDLE_MS = 60_000;
+const rest = {away: false, areas: new Set(), idleId: 0, activeId: 0};
+
+function restMonitor() {
+    return global.backend.get_core_idle_monitor();
+}
+
+function restResync() {
+    for (const area of rest.areas)
+        area._syncTimeline();
+}
+
+function restTrack(area, on) {
+    if (on)
+        rest.areas.add(area);
+    else
+        rest.areas.delete(area);
+    try {
+        if (rest.areas.size && !rest.idleId) {
+            rest.idleId = restMonitor().add_idle_watch(IDLE_MS, () => {
+                rest.away = true;
+                restResync();
+                if (!rest.activeId) {
+                    rest.activeId = restMonitor().add_user_active_watch(() => {
+                        rest.activeId = 0; // one-shot watch
+                        rest.away = false;
+                        restResync();
+                    });
+                }
+            });
+        } else if (!rest.areas.size && rest.idleId) {
+            restMonitor().remove_watch(rest.idleId);
+            if (rest.activeId)
+                restMonitor().remove_watch(rest.activeId);
+            rest.idleId = rest.activeId = 0;
+            rest.away = false;
+        }
+    } catch {
+        // no idle monitor: animate as before
+    }
+}
+
+/**
+ * A frame-clock driven DrawingArea. Subclasses implement `_draw(cr, w, h, t)`
+ * and return true from `_wantsFrames()` while they are animating. Frames stop
+ * when the widget is unmapped, so hidden widgets cost nothing.
+ */
+const AnimatedArea = GObject.registerClass(
+class AnimatedArea extends St.DrawingArea {
+    _init(params) {
+        super._init(params);
+        this._t = 0;
+        this._timeline = null;
+        this.connect('repaint', area => {
+            const cr = area.get_context();
+            const [w, h] = area.get_surface_size();
+            try {
+                this._draw(cr, w, h, this._t);
+            } finally {
+                cr.$dispose();
+            }
+        });
+        this.connect('notify::mapped', () => {
+            restTrack(this, this.mapped);
+            this._syncTimeline();
+        });
+        this.connect('destroy', () => {
+            restTrack(this, false);
+            this._stopTimeline();
+        });
+    }
+
+    _wantsFrames() {
+        return false;
+    }
+
+    _syncTimeline() {
+        if (this.mapped && !rest.away && this._wantsFrames())
+            this._startTimeline();
+        else
+            this._stopTimeline();
+    }
+
+    // Small ornaments do not need the monitor's refresh rate: a fixed low
+    // frame rate keeps the compositor mostly idle while an agent works for hours.
+    _fps() {
+        return 24;
+    }
+
+    _startTimeline() {
+        if (this._timeline)
+            return;
+        const start = GLib.get_monotonic_time();
+        this._timeline = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, Math.round(1000 / this._fps()), () => {
+            this._t = (GLib.get_monotonic_time() - start) / 1e6;
+            this.queue_repaint();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stopTimeline() {
+        if (this._timeline)
+            GLib.source_remove(this._timeline);
+        this._timeline = null;
+    }
+
+    _draw() {}
+});
+
+/** Bouncing equaliser bars, the "now playing" signature. */
+export const Equalizer = GObject.registerClass(
+class Equalizer extends AnimatedArea {
+    _init({bars = 4, color = '#30d158', playing = true, width = 20, height = 16} = {}) {
+        super._init({width, height, y_align: Clutter.ActorAlign.CENTER});
+        this._bars = bars;
+        this._color = color;
+        this._playing = playing;
+        this._level = playing ? 1 : 0.15;
+        this._phase = [...Array(bars).keys()].map(i => i * 1.7 + Math.random());
+    }
+
+    setColor(color) {
+        this._color = color;
+        this.queue_repaint();
+    }
+
+    setPlaying(playing) {
+        this._playing = playing;
+        this._syncTimeline();
+        this.queue_repaint();
+    }
+
+    _wantsFrames() {
+        return this._playing;
+    }
+
+    _fps() {
+        return 30;
+    }
+
+    _draw(cr, w, h, t) {
+        const gap = w / (this._bars * 3 - 1);
+        const bw = gap * 2;
+        setSource(cr, this._color);
+        for (let i = 0; i < this._bars; i++) {
+            const p = this._phase[i];
+            const v = this._playing
+                ? 0.25 + 0.75 * Math.abs(Math.sin(t * (3.1 + i * 0.7) + p) * Math.cos(t * (1.3 + i * 0.3) + p * 0.5))
+                : 0.18;
+            const bh = Math.max(bw, v * h);
+            roundedRect(cr, i * (bw + gap), (h - bh) / 2, bw, bh, bw / 2);
+            cr.fill();
+        }
+    }
+});
+
+/** Thin horizontal level bar (volume, brightness, battery). */
+export const LevelBar = GObject.registerClass(
+class LevelBar extends St.DrawingArea {
+    _init({width = 160, height = 6, color = '#ffffff', value = 0, max = 1} = {}) {
+        super._init({width, height, y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        this._color = color;
+        this._value = value;
+        this._max = max;
+        this._shown = value;
+        this.connect('repaint', area => {
+            const cr = area.get_context();
+            const [w, hh] = area.get_surface_size();
+            setSource(cr, '#ffffff', 0.16);
+            roundedRect(cr, 0, 0, w, hh, hh / 2);
+            cr.fill();
+            const frac = Math.max(0, Math.min(1, this._shown / Math.max(this._max, 1e-6)));
+            if (frac > 0) {
+                setSource(cr, this._color);
+                roundedRect(cr, 0, 0, Math.max(hh, w * frac), hh, hh / 2);
+                cr.fill();
+            }
+            if (this._max > 1) {
+                // marker at 100% when over-amplification is allowed
+                setSource(cr, '#ffffff', 0.5);
+                cr.rectangle(w / this._max - 1, 0, 2, hh);
+                cr.fill();
+            }
+            cr.$dispose();
+        });
+    }
+
+    set({value, max, color}) {
+        if (color)
+            this._color = color;
+        if (max !== undefined)
+            this._max = max;
+        if (value !== undefined)
+            this._value = value;
+        this._shown = this._value;
+        this.queue_repaint();
+    }
+});
+
+/** Circular progress ring with optional centred child. */
+export const ProgressRing = GObject.registerClass(
+class ProgressRing extends St.Widget {
+    _init({size = 22, lineWidth = 3, color = '#ff9f0a', progress = 0} = {}) {
+        super._init({width: size, height: size, layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
+        this._color = color;
+        this._progress = progress;
+        this._lineWidth = lineWidth;
+        this._area = new St.DrawingArea({x_expand: true, y_expand: true});
+        this._area.connect('repaint', area => {
+            const cr = area.get_context();
+            const [w, h] = area.get_surface_size();
+            const r = Math.min(w, h) / 2 - this._lineWidth / 2;
+            cr.setLineWidth(this._lineWidth);
+            cr.setLineCap(1 /* ROUND */);
+            setSource(cr, this._color, 0.22);
+            cr.arc(w / 2, h / 2, r, 0, 2 * Math.PI);
+            cr.stroke();
+            if (this._progress > 0) {
+                setSource(cr, this._color);
+                cr.arc(w / 2, h / 2, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, this._progress));
+                cr.stroke();
+            }
+            cr.$dispose();
+        });
+        this.add_child(this._area);
+    }
+
+    setProgress(progress, color = null) {
+        this._progress = progress;
+        if (color)
+            this._color = color;
+        this._area.queue_repaint();
+    }
+});
+
+/** Spinning arc, used for "an agent is working". */
+export const Spinner = GObject.registerClass(
+class Spinner extends AnimatedArea {
+    _init({size = 16, color = '#d97757', lineWidth = 2.4} = {}) {
+        super._init({width: size, height: size, y_align: Clutter.ActorAlign.CENTER});
+        this._color = color;
+        this._lw = lineWidth;
+    }
+
+    _wantsFrames() {
+        return true;
+    }
+
+    _draw(cr, w, h, t) {
+        const r = Math.min(w, h) / 2 - this._lw;
+        cr.setLineWidth(this._lw);
+        cr.setLineCap(1);
+        setSource(cr, this._color, 0.2);
+        cr.arc(w / 2, h / 2, r, 0, 2 * Math.PI);
+        cr.stroke();
+        setSource(cr, this._color);
+        const a = t * 5.5;
+        const len = 1.1 + 0.7 * Math.sin(t * 2.2);
+        cr.arc(w / 2, h / 2, r, a, a + len);
+        cr.stroke();
+    }
+});
+
+/** Pulsing dot (recording, unread, waiting). */
+export const PulseDot = GObject.registerClass(
+class PulseDot extends AnimatedArea {
+    _init({size = 10, color = '#ff453a', pulse = true} = {}) {
+        super._init({width: size + 6, height: size + 6, y_align: Clutter.ActorAlign.CENTER});
+        this._color = color;
+        this._size = size;
+        this._pulse = pulse;
+    }
+
+    _wantsFrames() {
+        return this._pulse;
+    }
+
+    _draw(cr, w, h, t) {
+        const k = this._pulse ? (Math.sin(t * 4) + 1) / 2 : 0;
+        setSource(cr, this._color, 0.25 * k);
+        cr.arc(w / 2, h / 2, this._size / 2 + 3 * k, 0, 2 * Math.PI);
+        cr.fill();
+        setSource(cr, this._color, 0.75 + 0.25 * (1 - k));
+        cr.arc(w / 2, h / 2, this._size / 2, 0, 2 * Math.PI);
+        cr.fill();
+    }
+});
+
+/** The Claude-style sparkle, gently breathing while an agent works. */
+export const Sparkle = GObject.registerClass(
+class Sparkle extends AnimatedArea {
+    _init({size = 18, color = '#d97757', animate = true, rays = 8} = {}) {
+        super._init({width: size, height: size, y_align: Clutter.ActorAlign.CENTER});
+        this._color = color;
+        this._animate = animate;
+        this._rays = rays;
+        if (color === 'currentColor')
+            this.connect('style-changed', () => this.queue_repaint());
+    }
+
+    setAnimate(animate) {
+        this._animate = animate;
+        this._syncTimeline();
+        this.queue_repaint();
+    }
+
+    _wantsFrames() {
+        return this._animate;
+    }
+
+    _draw(cr, w, h, t) {
+        const cx = w / 2, cy = h / 2;
+        const R = Math.min(w, h) / 2;
+        const rot = this._animate ? t * 1.2 : 0;
+        const breathe = this._animate ? 0.82 + 0.18 * Math.sin(t * 3.2) : 1;
+        if (this._color === 'currentColor') {
+            const c = this.get_theme_node().get_foreground_color();
+            cr.setSourceRGBA(c.red / 255, c.green / 255, c.blue / 255, c.alpha / 255);
+        } else {
+            setSource(cr, this._color);
+        }
+        cr.setLineCap(1);
+        for (let i = 0; i < this._rays; i++) {
+            const a = rot + (i * 2 * Math.PI) / this._rays;
+            const len = (i % 2 ? 0.72 : 1) * R * breathe;
+            cr.setLineWidth(Math.max(1.6, R * 0.26));
+            cr.moveTo(cx + Math.cos(a) * R * 0.18, cy + Math.sin(a) * R * 0.18);
+            cr.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+            cr.stroke();
+        }
+    }
+});
+
+/** Vertical bars for a 7-day series. */
+export const BarChart = GObject.registerClass(
+class BarChart extends St.DrawingArea {
+    _init({width = 180, height = 44, color = '#d97757', values = [], highlightLast = true} = {}) {
+        super._init({width, height});
+        this._values = values;
+        this._color = color;
+        this._highlightLast = highlightLast;
+        this.connect('repaint', area => {
+            const cr = area.get_context();
+            const [w, hh] = area.get_surface_size();
+            const n = Math.max(1, this._values.length);
+            const gap = 4;
+            const bw = (w - gap * (n - 1)) / n;
+            const max = Math.max(1, ...this._values);
+            this._values.forEach((v, i) => {
+                const bh = Math.max(3, (v / max) * hh);
+                setSource(cr, this._color, this._highlightLast && i === n - 1 ? 1 : 0.45);
+                roundedRect(cr, i * (bw + gap), hh - bh, bw, bh, Math.min(3, bw / 2));
+                cr.fill();
+            });
+            cr.$dispose();
+        });
+    }
+
+    setValues(values, color = null) {
+        this._values = values;
+        if (color)
+            this._color = color;
+        this.queue_repaint();
+    }
+});
+
+/** Album art: a rounded box with the image as background. */
+export const Cover = GObject.registerClass(
+class Cover extends St.Bin {
+    _init({size = 24, radius = 6, fallbackIcon = 'audio-x-generic-symbolic'} = {}) {
+        super._init({width: size, height: size, style_class: 'dil-cover', y_align: Clutter.ActorAlign.CENTER});
+        this._size = size;
+        this._radius = radius;
+        this._fallback = fallbackIcon;
+        this.setPath(null);
+    }
+
+    setPath(path, fallbackIcon = null) {
+        if (fallbackIcon)
+            this._fallback = fallbackIcon;
+        if (path) {
+            const uri = path.replace(/"/g, '%22');
+            this.set_style(`border-radius: ${this._radius}px; background-image: url("file://${uri}"); background-size: cover;`);
+            this.set_child(null);
+        } else {
+            this.set_style(`border-radius: ${this._radius}px; background-color: rgba(255,255,255,0.12);`);
+            this.set_child(makeIcon(this._fallback, Math.round(this._size * 0.55), 'dil-cover-fallback'));
+        }
+    }
+});
+
+/** A round icon button. */
+export function iconButton(icon, {size = 16, styleClass = 'dil-icon-button', onClick = null, accessibleName = ''} = {}) {
+    const button = new St.Button({
+        style_class: styleClass,
+        child: makeIcon(icon, size),
+        can_focus: true,
+        accessible_name: accessibleName,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    if (onClick)
+        button.connect('clicked', () => onClick(button));
+    return button;
+}
+
+export function setButtonIcon(button, icon) {
+    button.child.gicon = makeIcon(icon).gicon;
+}

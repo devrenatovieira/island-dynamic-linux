@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Report an AI agent's state to the Dynamic Island.
+
+Works for any tool. Two ways to use it:
+
+  1. Explicit:
+       island-agent --tool gemini --state busy --title "refatorando api" [--id X] [--pid N]
+       island-agent --tool gemini --state idle
+       island-agent --tool gemini --end
+
+  2. As a Claude Code / Codex / Gemini hook (JSON payload on stdin):
+       island-agent --hook --tool claude
+     Maps hook events: UserPromptSubmit/PreToolUse -> busy, Notification ->
+     waiting, Stop/SubagentStop -> idle, SessionEnd -> removed.
+
+  3. Wrapping a command (busy while it runs):
+       island-agent --tool aider --wrap -- aider --model x
+
+  4. Claude Code status line (keeps the plan limits fresh):
+       "statusLine": {"type": "command", "command": "island-agent --statusline"}
+     Claude Code hands its status line the 5-hour/weekly rate limits after
+     every answer; they are saved for the island and a short line is printed.
+
+  5. Answer from the island (Claude Code hooks):
+       PermissionRequest            -> island-agent --ask --tool claude
+       PreToolUse (AskUserQuestion) -> island-agent --ask --tool claude
+     Shows the request in the island and waits for a click. Prints nothing
+     (Claude asks in the terminal as usual) when the island is not running,
+     when you pick "Terminal" or when --timeout runs out.
+
+State files live in $XDG_RUNTIME_DIR/island-dynamic-linux/agents and are
+wiped on reboot. Hooks must never break the session: errors are swallowed.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+BASE_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"),
+                        "island-dynamic-linux")
+STATE_DIR = os.path.join(BASE_DIR, "agents")
+PROMPT_DIR = os.path.join(BASE_DIR, "prompts")
+RESPONSE_DIR = os.path.join(BASE_DIR, "responses")
+PIDFILE = os.path.join(BASE_DIR, "island.pid")
+LIMITS_FILE = os.path.join(BASE_DIR, "claude-limits.json")
+
+HOOK_STATE = {
+    "UserPromptSubmit": "busy",
+    "PreToolUse": "busy",
+    "PostToolUse": "busy",
+    "SubagentStart": "busy",
+    "Notification": "waiting",
+    "PermissionRequest": "waiting",
+    "Stop": "idle",
+    "SubagentStop": None,  # subagent finishing does not idle the session
+    "SessionStart": "idle",
+}
+
+
+def safe(value, fallback="agent"):
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "", str(value or ""))[:64]
+    return cleaned or fallback
+
+
+def path_for(agent_id):
+    return os.path.join(STATE_DIR, f"{safe(agent_id)}.json")
+
+
+def write(agent_id, record):
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    path = path_for(agent_id)
+    try:
+        with open(path) as fh:
+            old = json.load(fh)
+    except (OSError, ValueError):
+        old = {}
+    old.update({k: v for k, v in record.items() if v is not None})
+    old["id"] = agent_id
+    old["updated"] = int(time.time() * 1000)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(old, fh)
+    os.replace(tmp, path)
+
+
+def remove(agent_id):
+    try:
+        os.unlink(path_for(agent_id))
+    except OSError:
+        pass
+
+
+def clear_prompts(tool, session, event, payload):
+    """The agent moved on (answered in the terminal): drop its pending prompts
+    so the island stops asking and the waiting --ask hook exits."""
+    prefix = f"{safe(tool)}-{safe(session)}-"
+    try:
+        names = [n for n in os.listdir(PROMPT_DIR) if n.startswith(prefix) and n.endswith(".json")]
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(PROMPT_DIR, name)
+        if event == "PostToolUse":
+            # only the request for this very call (others may still be pending)
+            try:
+                with open(path) as fh:
+                    prompt = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if prompt.get("tool_name") != payload.get("tool_name") or \
+                    prompt.get("tool_input") != payload.get("tool_input"):
+                continue
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def run_hook(args):
+    try:
+        payload = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    if not isinstance(payload, dict):
+        return 0
+    event = payload.get("hook_event_name") or payload.get("event") or ""
+    session = payload.get("session_id") or payload.get("sessionId") or os.getppid()
+    agent_id = f"{args.tool}-{safe(session)}"
+    if event in ("PostToolUse", "UserPromptSubmit", "Stop", "SessionEnd"):
+        clear_prompts(args.tool, session, event, payload)
+    if event == "SessionEnd":
+        remove(agent_id)
+        return 0
+    state = HOOK_STATE.get(event, "busy")
+    if state is None:
+        return 0
+    cwd = payload.get("cwd") or os.getcwd()
+    message = payload.get("message") if event == "Notification" else None
+    write(agent_id, {"tool": args.tool, "state": state, "cwd": cwd,
+                     "title": args.title or os.path.basename(cwd.rstrip("/")),
+                     "message": message, "pid": args.pid})  # hooks run via a short-lived sh: its pid is meaningless
+    return 0
+
+
+def island_running():
+    try:
+        with open(PIDFILE) as fh:
+            pid = int(fh.read().strip())
+        os.kill(pid, 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def dump_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(data, fh)
+    os.replace(tmp, path)
+
+
+def run_ask(args):
+    """Forward a permission request or a question to the island and wait."""
+    try:
+        payload = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    if not isinstance(payload, dict) or not island_running():
+        return 0
+    event = payload.get("hook_event_name") or ""
+    tool_name = payload.get("tool_name") or ""
+    tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    if event == "PreToolUse" and tool_name == "AskUserQuestion":
+        kind = "question"
+        questions = tool_input.get("questions")
+        if not isinstance(questions, list) or not questions:
+            return 0
+    elif event == "PermissionRequest":
+        if tool_name in ("AskUserQuestion", "ExitPlanMode"):
+            return 0  # these need their own answer: leave them to the terminal
+        kind = "permission"
+        questions = None
+    else:
+        return 0
+
+    session = safe(payload.get("session_id") or os.getppid())
+    prompt_id = f"{safe(args.tool)}-{session}-{os.getpid()}"
+    suggestions = payload.get("permission_suggestions")
+    cwd = payload.get("cwd") or os.getcwd()
+    os.makedirs(PROMPT_DIR, mode=0o700, exist_ok=True)
+    os.makedirs(RESPONSE_DIR, mode=0o700, exist_ok=True)
+    prompt_path = os.path.join(PROMPT_DIR, prompt_id + ".json")
+    response_path = os.path.join(RESPONSE_DIR, prompt_id + ".json")
+    dump_json(prompt_path, {
+        "kind": kind, "tool": args.tool, "session_id": payload.get("session_id"),
+        "cwd": cwd, "tool_name": tool_name, "tool_input": tool_input,
+        "questions": questions, "can_always": bool(suggestions),
+        "pid": os.getpid(), "agent_pid": os.getppid(), "created": int(time.time() * 1000),
+    })
+    agent_id = f"{args.tool}-{session}"
+    write(agent_id, {"tool": args.tool, "state": "waiting", "cwd": cwd,
+                     "title": os.path.basename(cwd.rstrip("/")),
+                     "message": "pergunta" if kind == "question" else f"permissão para {tool_name}"})
+
+    response = None
+    deadline = time.monotonic() + args.timeout
+    try:
+        while time.monotonic() < deadline:
+            try:
+                with open(response_path) as fh:
+                    response = json.load(fh)
+                break
+            except (OSError, ValueError):
+                pass
+            if not os.path.exists(prompt_path) or not island_running():
+                break
+            time.sleep(0.15)
+    finally:
+        for path in (prompt_path, response_path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+    decision = (response or {}).get("decision")
+    if decision in ("allow", "always", "deny", "answer"):
+        write(agent_id, {"state": "busy", "message": ""})
+    out = None
+    if kind == "permission" and decision in ("allow", "always"):
+        result = {"behavior": "allow"}
+        if decision == "always" and suggestions:
+            result["updatedPermissions"] = suggestions
+        out = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": result}}
+    elif kind == "permission" and decision == "deny":
+        out = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {
+            "behavior": "deny", "message": "Negado pelo usuário na Ilha Dinâmica."}}}
+    elif kind == "question" and decision == "answer" and isinstance(response.get("answers"), dict):
+        updated = dict(tool_input)
+        updated["answers"] = response["answers"]
+        out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                      "updatedInput": updated}}
+    if out is not None:
+        sys.stdout.write(json.dumps(out))
+    return 0
+
+
+def run_statusline(args):
+    """Save the rate limits Claude Code gives its status line; print a short line."""
+    try:
+        payload = json.load(sys.stdin)
+    except ValueError:
+        payload = {}
+    limits = payload.get("rate_limits") if isinstance(payload, dict) else None
+    windows = {}
+    for wid in ("five_hour", "seven_day"):
+        w = (limits or {}).get(wid)
+        if isinstance(w, dict) and isinstance(w.get("used_percentage"), (int, float)):
+            windows[wid] = {"used_percentage": w["used_percentage"], "resets_at": w.get("resets_at")}
+    if windows:
+        os.makedirs(BASE_DIR, mode=0o700, exist_ok=True)
+        dump_json(LIMITS_FILE, {"fetched": int(time.time()), "windows": windows})
+    parts = [f"{lbl} {round(windows[wid]['used_percentage'])}%"
+             for wid, lbl in (("five_hour", "5h"), ("seven_day", "7d")) if wid in windows]
+    model = ((payload.get("model") or {}).get("display_name") if isinstance(payload, dict) else None) or ""
+    print(" · ".join([p for p in [model, *parts] if p]))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tool", default="other", help="claude, codex, gemini, aider, opencode, ollama, cursor, copilot, goose, qwen...")
+    ap.add_argument("--id", help="stable id for this agent (default: tool + parent pid)")
+    ap.add_argument("--state", choices=["busy", "idle", "waiting"], help="current state")
+    ap.add_argument("--title", help="short label shown in the island")
+    ap.add_argument("--message", help="detail, e.g. what it needs from you")
+    ap.add_argument("--pid", type=int, help="process to watch (state is dropped when it exits)")
+    ap.add_argument("--end", action="store_true", help="remove the agent")
+    ap.add_argument("--hook", action="store_true", help="read a hook JSON payload from stdin")
+    ap.add_argument("--ask", action="store_true", help="hook: answer permissions/questions from the island")
+    ap.add_argument("--timeout", type=float, default=100, help="--ask: seconds to wait for a click")
+    ap.add_argument("--statusline", action="store_true", help="Claude Code statusLine: save rate limits for the island")
+    ap.add_argument("--wrap", nargs=argparse.REMAINDER, help="run a command, busy while it runs")
+    args = ap.parse_args()
+
+    try:
+        if args.statusline:
+            return run_statusline(args)
+        if args.ask:
+            return run_ask(args)
+        if args.hook:
+            return run_hook(args)
+        agent_id = args.id or f"{args.tool}-{os.getppid()}"
+        if args.wrap:
+            cmd = args.wrap[1:] if args.wrap and args.wrap[0] == "--" else args.wrap
+            write(agent_id, {"tool": args.tool, "state": "busy", "title": args.title or " ".join(cmd)[:60],
+                             "cwd": os.getcwd(), "pid": os.getpid()})
+            try:
+                return subprocess.call(cmd)
+            finally:
+                remove(agent_id)
+        if args.end:
+            remove(agent_id)
+            return 0
+        write(agent_id, {"tool": args.tool, "state": args.state or "busy", "title": args.title,
+                         "message": args.message, "cwd": os.getcwd(), "pid": args.pid})
+    except Exception:  # never break the caller
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+
+import {formatClock, label, makeIcon} from '../lib/utils.js';
+import {Cover, Equalizer, iconButton, setButtonIcon} from '../lib/widgets.js';
+import {emptyState, setSliderValue, slider} from './common.js';
+
+export class MediaTab {
+    constructor(island) {
+        this._island = island;
+        this._media = island.services.media;
+        this._audio = island.services.audio;
+        this.actor = new St.BoxLayout({vertical: true, style_class: 'dil-page dil-media'});
+
+        this._empty = emptyState('audio-x-generic-symbolic', 'Nada tocando', 'Abra o Spotify, um player ou um vídeo no navegador.');
+        this.actor.add_child(this._empty);
+
+        this._body = new St.BoxLayout({vertical: true});
+        this.actor.add_child(this._body);
+
+        // header: cover + metadata
+        const head = new St.BoxLayout({style_class: 'dil-media-head'});
+        this._cover = new Cover({size: 84, radius: 14});
+        head.add_child(this._cover);
+        const meta = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'dil-media-meta'});
+        this._title = label('', 'dil-media-title');
+        this._artist = label('', 'dil-media-artist');
+        const source = new St.BoxLayout({style_class: 'dil-media-source'});
+        this._appIcon = new St.Icon({icon_size: 14});
+        this._source = label('', 'dil-media-source-label', {xExpand: true});
+        source.add_child(this._appIcon);
+        source.add_child(this._source);
+        meta.add_child(this._title);
+        meta.add_child(this._artist);
+        meta.add_child(source);
+        head.add_child(meta);
+        this._eq = new Equalizer({width: 22, height: 18});
+        head.add_child(this._eq);
+        this._body.add_child(head);
+
+        // progress
+        this._seek = slider(island, 0, () => {});
+        this._seek.add_style_class_name('dil-seek');
+        this._seeking = false;
+        this._seek.connect('drag-begin', () => {
+            this._seeking = true;
+        });
+        this._seek.connect('drag-end', () => {
+            this._seeking = false;
+            const p = this._media.active;
+            if (p?.canSeek)
+                p.seekTo(this._seek.value * p.length);
+        });
+        this._body.add_child(this._seek);
+        const times = new St.BoxLayout({style_class: 'dil-media-times'});
+        this._elapsed = label('0:00', 'dil-media-time', {xExpand: true, ellipsize: false});
+        this._remaining = label('', 'dil-media-time', {ellipsize: false});
+        times.add_child(this._elapsed);
+        times.add_child(this._remaining);
+        this._body.add_child(times);
+
+        // transport
+        const controls = new St.BoxLayout({style_class: 'dil-media-controls', x_align: Clutter.ActorAlign.CENTER});
+        this._shuffle = iconButton('media-playlist-shuffle-symbolic', {size: 16, onClick: () => this._media.active?.toggleShuffle(), accessibleName: 'Aleatório'});
+        this._prev = iconButton('media-skip-backward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._media.active?.previous(), accessibleName: 'Anterior'});
+        this._play = iconButton('media-playback-start-symbolic', {size: 26, styleClass: 'dil-icon-button dil-transport dil-play', onClick: () => this._media.active?.playPause(), accessibleName: 'Tocar/Pausar'});
+        this._next = iconButton('media-skip-forward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._media.active?.next(), accessibleName: 'Próxima'});
+        this._loop = iconButton('media-playlist-repeat-symbolic', {size: 16, onClick: () => this._media.active?.cycleLoop(), accessibleName: 'Repetir'});
+        for (const b of [this._shuffle, this._prev, this._play, this._next, this._loop])
+            controls.add_child(b);
+        this._body.add_child(controls);
+
+        // volume + open app
+        const vol = new St.BoxLayout({style_class: 'dil-media-volume'});
+        this._volIcon = iconButton('audio-volume-high-symbolic', {size: 15, onClick: () => this._audio?.toggleMute(), accessibleName: 'Mudo'});
+        this._vol = slider(island, this._audio?.volume ?? 0, v => this._audio?.setVolume(v));
+        vol.add_child(this._volIcon);
+        vol.add_child(this._vol);
+        vol.add_child(iconButton('view-reveal-symbolic', {size: 15, onClick: () => {
+            this._island.collapse();
+            this._media.active?.raise();
+        }, accessibleName: 'Abrir player'}));
+        this._body.add_child(vol);
+
+        // player switcher
+        this._players = new St.BoxLayout({style_class: 'dil-media-players', x_align: Clutter.ActorAlign.CENTER});
+        this._body.add_child(this._players);
+
+        this._media.connectObject('changed', () => this._sync(), this);
+        this._audio?.connectObject('changed', () => this._syncVolume(), this);
+    }
+
+    _sync() {
+        if (!this._shown)
+            return;
+        const p = this._media.active;
+        const has = Boolean(p);
+        const relayout = this._empty.visible === has;
+        this._empty.visible = !has;
+        this._body.visible = has;
+        if (has) {
+            const accent = p.accent ?? '#30d158';
+            this._cover.setPath(p.coverPath);
+            this._title.text = p.title || p.identity;
+            this._artist.text = p.artist || p.album || '';
+            this._artist.visible = Boolean(this._artist.text);
+            const app = p.app;
+            this._appIcon.gicon = app?.get_icon() ?? makeIcon('audio-x-generic-symbolic').gicon;
+            this._source.text = /youtube\.com|youtu\.be/.test(p.url) ? 'YouTube' : app?.get_name() ?? p.identity;
+            this._eq.setColor(accent);
+            this._eq.setPlaying(p.status === 'Playing');
+            setButtonIcon(this._play, p.status === 'Playing' ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic');
+            this._play.set_style(`background-color: ${accent};`);
+            this._prev.reactive = true;
+            this._next.reactive = p.canNext;
+            this._next.opacity = p.canNext ? 255 : 90;
+            this._shuffle.visible = p.shuffle !== undefined && p.shuffle !== null;
+            this._shuffle.set_style(p.shuffle ? `color: ${accent};` : '');
+            this._loop.visible = Boolean(p.loop);
+            setButtonIcon(this._loop, p.loop === 'Track' ? 'media-playlist-repeat-song-symbolic' : 'media-playlist-repeat-symbolic');
+            this._loop.set_style(p.loop && p.loop !== 'None' ? `color: ${accent};` : '');
+            this._seek.set_style(`-barlevel-active-background-color: ${accent};`);
+            this._seek.reactive = p.canSeek;
+            this._tick();
+            this._syncPlayers();
+        }
+        this._syncVolume();
+        if (relayout)
+            this._island.relayout();
+    }
+
+    _syncPlayers() {
+        this._players.destroy_all_children();
+        const players = this._media.players;
+        this._players.visible = players.length > 1;
+        if (players.length < 2)
+            return;
+        for (const pl of players) {
+            const icon = pl.app?.get_icon() ?? makeIcon('audio-x-generic-symbolic').gicon;
+            const b = new St.Button({
+                style_class: `dil-player-chip${pl === this._media.active ? ' active' : ''}`,
+                child: new St.Icon({gicon: icon, icon_size: 16}),
+                accessible_name: pl.identity,
+            });
+            b.connect('clicked', () => this._media.pin(pl));
+            this._players.add_child(b);
+        }
+    }
+
+    _syncVolume() {
+        if (!this._audio)
+            return;
+        setSliderValue(this._vol, this._audio.volume);
+        setButtonIcon(this._volIcon, this._audio.icon);
+    }
+
+    _tick() {
+        const p = this._media.active;
+        if (!p)
+            return;
+        const pos = p.position;
+        const len = p.length;
+        this._elapsed.text = formatClock(pos);
+        this._remaining.text = len > 0 ? `-${formatClock(len - pos)}` : '';
+        if (!this._seeking)
+            setSliderValue(this._seek, len > 0 ? pos / len : 0);
+    }
+
+    onShow() {
+        this._shown = true;
+        this._media.active?.refreshPosition();
+        this._sync();
+        if (this._tickId)
+            GLib.source_remove(this._tickId); // onShow can come twice in a row
+        this._tickId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    onHide() {
+        this._shown = false;
+        if (this._tickId)
+            GLib.source_remove(this._tickId);
+        this._tickId = 0;
+    }
+
+    destroy() {
+        this.onHide();
+        this._media.disconnectObject(this);
+        this._audio?.disconnectObject(this);
+        this.actor.destroy();
+    }
+}

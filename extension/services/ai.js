@@ -1,0 +1,554 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// AI agents on this machine: what is running, what is working, what needs
+// you, and how many tokens went through today.
+//
+// Live state comes from three places, none of which needs configuration:
+//   1. Claude Code writes ~/.claude/sessions/<pid>.json with a status field.
+//   2. Any tool can report through `island-agent` (tools/island-agent), which
+//      writes $XDG_RUNTIME_DIR/island-dynamic-linux/agents/<id>.json.
+//   3. A light /proc scan recognises other agent CLIs (Codex, Gemini, Aider,
+//      OpenCode, Ollama...). Codex is "working" while its rollout file grows.
+// Usage is aggregated by helpers/ai_usage.py in a subprocess.
+
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+
+import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
+
+import {focusProcessWindow, label, listDir, readText, readTextSync, spawnCapture} from '../lib/utils.js';
+import {PulseDot, Sparkle, Spinner} from '../lib/widgets.js';
+
+const TITLE_MAX = 14;
+
+/** "Projeto da ilha dinâmica" -> "Projeto da il…": the pill only needs the start. */
+export function shortTitle(title) {
+    const t = (title ?? '').trim();
+    return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1).trimEnd()}…` : t;
+}
+
+export const TOOLS = {
+    claude: {name: 'Claude', color: '#d97757'},
+    codex: {name: 'Codex', color: '#10a37f'},
+    gemini: {name: 'Gemini', color: '#4f8df7'},
+    aider: {name: 'Aider', color: '#3ccf5a'},
+    opencode: {name: 'OpenCode', color: '#f5a742'},
+    ollama: {name: 'Ollama', color: '#e5e5ea'},
+    cursor: {name: 'Cursor', color: '#8c8cff'},
+    copilot: {name: 'Copilot', color: '#a371f7'},
+    goose: {name: 'Goose', color: '#c7c7cc'},
+    qwen: {name: 'Qwen', color: '#7b6cff'},
+    other: {name: 'IA', color: '#bf5af2'},
+};
+
+// executable / script names -> tool id
+const PROCESS_MATCH = [
+    [/(^|\/)codex$/, 'codex'],
+    [/(^|\/)gemini(\.js)?$/, 'gemini'],
+    [/(^|\/)aider$/, 'aider'],
+    [/(^|\/)opencode$/, 'opencode'],
+    [/(^|\/)cursor-agent$/, 'cursor'],
+    [/(^|\/)copilot$/, 'copilot'],
+    [/(^|\/)goose$/, 'goose'],
+    [/(^|\/)qwen$/, 'qwen'],
+];
+
+const HOME = GLib.get_home_dir();
+const CLAUDE_SESSIONS = GLib.build_filenamev([HOME, '.claude', 'sessions']);
+const CODEX_SESSIONS = GLib.build_filenamev([HOME, '.codex', 'sessions']);
+const AGENT_DIR = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'island-dynamic-linux', 'agents']);
+// written by `island-agent --statusline` after every Claude Code answer
+const CLAUDE_LIMITS = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'island-dynamic-linux', 'claude-limits.json']);
+const LIMITS_MIN_GAP_SEC = 30;
+const STALE_MS = 2 * 3600 * 1000;
+
+function basename(p) {
+    return (p ?? '').replace(/\/+$/, '').split('/').pop() || '';
+}
+
+function alive(pid) {
+    return pid > 0 && GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS);
+}
+
+function normalizeState(s) {
+    s = String(s ?? '').toLowerCase();
+    if (['busy', 'running', 'working', 'thinking', 'active', 'generating'].includes(s))
+        return 'busy';
+    if (['idle', 'done', 'finished', 'ready', 'stopped', 'completed'].includes(s))
+        return 'idle';
+    if (!s)
+        return 'idle';
+    return 'waiting'; // permission prompts, questions, anything that wants you
+}
+
+export class AiService extends EventEmitter {
+    constructor(island, settings, extensionPath) {
+        super();
+        this._island = island;
+        this._settings = settings;
+        this._helper = GLib.build_filenamev([extensionPath, 'helpers', 'ai_usage.py']);
+        this.sessions = [];
+        this.usage = null;
+        this.usageError = null;
+        this.usageAt = 0;
+        this._prev = new Map();
+        this._cancellable = new Gio.Cancellable();
+        this._monitors = [];
+        this._procCache = [];
+        this._procAt = 0;
+        this._signature = '';
+        this._first = true;
+
+        GLib.mkdir_with_parents(AGENT_DIR, 0o700);
+        this._watch(CLAUDE_SESSIONS);
+        this._watch(AGENT_DIR);
+        this._watchLimits();
+
+        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, () => {
+            this._refresh();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._refresh();
+
+        this._usageTimerId = 0;
+        this._scheduleUsage(20);
+        settings.connectObject(
+            'changed::enable-ai', () => this._refresh(),
+            'changed::ai-usage-interval', () => this._scheduleUsage(5),
+            this);
+    }
+
+    get busyCount() {
+        return this.sessions.filter(s => s.state === 'busy').length;
+    }
+
+    get waitingCount() {
+        return this.sessions.filter(s => s.state === 'waiting').length;
+    }
+
+    _watch(path) {
+        try {
+            const mon = Gio.File.new_for_path(path).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            mon.set_rate_limit(250);
+            mon.connect('changed', () => this._refreshSoon());
+            this._monitors.push(mon);
+        } catch {
+            // directory may not exist (Claude not installed); polling covers it
+        }
+    }
+
+    /** Fresh plan limits from Claude Code's status line: refresh usage shortly (at most every 30 s). */
+    _watchLimits() {
+        try {
+            const mon = Gio.File.new_for_path(CLAUDE_LIMITS).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            mon.connect('changed', (_m, _f, _o, event) => {
+                if (event === Gio.FileMonitorEvent.CHANGES_DONE_HINT || event === Gio.FileMonitorEvent.RENAMED ||
+                    event === Gio.FileMonitorEvent.MOVED_IN || event === Gio.FileMonitorEvent.CREATED)
+                    this._limitsChanged();
+            });
+            this._monitors.push(mon);
+        } catch {
+            // no runtime dir: the periodic refresh still runs
+        }
+    }
+
+    _limitsChanged() {
+        if (this._limitsId)
+            return;
+        const since = (Date.now() - this.usageAt) / 1000;
+        const delay = Math.max(2, Math.ceil(LIMITS_MIN_GAP_SEC - since));
+        this._limitsId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, delay, () => {
+            if (this._usageBusy)
+                return GLib.SOURCE_CONTINUE; // a refresh is running: try again after it
+            this._limitsId = 0;
+            this.refreshUsage();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _refreshSoon() {
+        if (this._soonId)
+            return;
+        this._soonId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            this._soonId = 0;
+            this._refresh();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _refresh() {
+        if (this._refreshing) {
+            this._again = true;
+            return;
+        }
+        this._refreshing = true;
+        try {
+            const claude = await this._claudeSessions();
+            const reported = await this._reportedSessions();
+            // A Claude Code hook (island-agent --hook --tool claude) reports the
+            // same session: fold it in, it knows when Claude is waiting on you.
+            const rest = reported.filter(r => {
+                if (r.tool !== 'claude')
+                    return true;
+                const twin = claude.find(c => r.key === `agent:claude-${c.sessionId}` || (r.pid && r.pid === c.pid));
+                if (!twin)
+                    return false; // Claude lists its live sessions itself: no twin means a stale record
+                if (r.state === 'waiting' && r.since >= twin.since) {
+                    twin.state = 'waiting';
+                    twin.detail = r.detail;
+                    twin.since = r.since;
+                }
+                return false;
+            });
+            this._apply([...claude, ...rest, ...this._processSessions()]);
+        } catch (e) {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.warn(`[ilha] IA: ${e.message}`);
+        } finally {
+            this._refreshing = false;
+            if (this._again) {
+                this._again = false;
+                this._refreshSoon();
+            }
+        }
+    }
+
+    async _claudeSessions() {
+        const out = [];
+        for (const f of await listDir(CLAUDE_SESSIONS, this._cancellable)) {
+            if (!f.name.endsWith('.json'))
+                continue;
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                const d = JSON.parse(await readText(f.path, this._cancellable));
+                if (!alive(d.pid))
+                    continue;
+                out.push({
+                    key: `claude:${d.sessionId ?? d.pid}`,
+                    sessionId: String(d.sessionId ?? '').replace(/[^A-Za-z0-9._-]/g, ''),
+                    tool: 'claude',
+                    title: d.name || basename(d.cwd) || 'Claude Code',
+                    project: basename(d.cwd),
+                    state: normalizeState(d.status),
+                    rawState: d.status,
+                    since: d.statusUpdatedAt ?? d.updatedAt ?? d.startedAt ?? Date.now(),
+                    pid: d.pid,
+                    kind: d.kind,
+                });
+            } catch {
+                // being rewritten right now; next poll gets it
+            }
+        }
+        return out;
+    }
+
+    async _reportedSessions() {
+        const out = [];
+        const now = Date.now();
+        for (const f of await listDir(AGENT_DIR, this._cancellable)) {
+            if (!f.name.endsWith('.json'))
+                continue;
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                const d = JSON.parse(await readText(f.path, this._cancellable));
+                const updated = Number(d.updated ?? f.mtime * 1000);
+                if ((d.pid && !alive(d.pid)) || now - updated > STALE_MS) {
+                    Gio.File.new_for_path(f.path).delete_async(GLib.PRIORITY_LOW, null, null);
+                    continue;
+                }
+                const tool = TOOLS[d.tool] ? d.tool : 'other';
+                out.push({
+                    key: `agent:${d.id ?? f.name}`,
+                    tool,
+                    toolName: d.tool && !TOOLS[d.tool] ? d.tool : null,
+                    title: d.title || basename(d.cwd) || TOOLS[tool].name,
+                    project: basename(d.cwd),
+                    state: normalizeState(d.state),
+                    rawState: d.state,
+                    detail: d.message ?? '',
+                    since: updated,
+                    pid: d.pid ?? 0,
+                });
+            } catch {}
+        }
+        return out;
+    }
+
+    /** Cheap /proc scan, at most every 6 s. */
+    _processSessions() {
+        if (!this._settings.get_boolean('ai-process-scan'))
+            return [];
+        const now = Date.now();
+        if (now - this._procAt < 6000)
+            return this._procCache.map(s => ({...s, state: s.tool === 'codex' ? this._codexState() : s.state}));
+        this._procAt = now;
+        const found = [];
+        let dir;
+        try {
+            dir = Gio.File.new_for_path('/proc').enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        } catch {
+            return [];
+        }
+        const uid = String(new Gio.Credentials().get_unix_user());
+        let info;
+        while ((info = dir.next_file(null))) {
+            const pid = Number(info.get_name());
+            if (!pid)
+                continue;
+            const comm = readTextSync(`/proc/${pid}/comm`).trim();
+            let tool = null;
+            let isRunner = false;
+            if (comm === 'ollama') {
+                const cmd = readTextSync(`/proc/${pid}/cmdline`).split('\0');
+                tool = 'ollama';
+                isRunner = cmd.includes('runner');
+                if (!isRunner && cmd[1] !== 'serve')
+                    continue;
+            } else if (comm === 'node' || comm === 'bun' || comm === 'python3' || PROCESS_MATCH.some(([re]) => re.test(comm))) {
+                const status = readTextSync(`/proc/${pid}/status`);
+                if (!status.includes(`Uid:\t${uid}`))
+                    continue;
+                const argv = readTextSync(`/proc/${pid}/cmdline`).split('\0').filter(Boolean);
+                const exe = comm === 'node' || comm === 'bun' || comm === 'python3' ? argv[1] ?? '' : argv[0] ?? comm;
+                tool = PROCESS_MATCH.find(([re]) => re.test(exe) || re.test(comm))?.[1] ?? null;
+            }
+            if (!tool)
+                continue;
+            let cwd = '';
+            try {
+                cwd = GLib.file_read_link(`/proc/${pid}/cwd`);
+            } catch {}
+            found.push({pid, tool, cwd, isRunner});
+        }
+        dir.close(null);
+
+        // drop children of the same tool (wrappers spawn workers)
+        const pids = new Set(found.map(f => f.pid));
+        const roots = found.filter(f => {
+            const stat = readTextSync(`/proc/${f.pid}/stat`);
+            const ppid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
+            return !pids.has(ppid);
+        });
+        this._procCache = roots.map(f => ({
+            key: `proc:${f.tool}:${f.pid}`,
+            tool: f.tool,
+            title: f.tool === 'ollama' ? (f.isRunner ? 'Modelo carregado' : 'Servidor local') : basename(f.cwd) || TOOLS[f.tool].name,
+            project: basename(f.cwd),
+            state: f.tool === 'ollama' ? (f.isRunner ? 'busy' : 'idle') : 'idle',
+            since: now,
+            pid: f.pid,
+            passive: f.tool === 'ollama',
+        }));
+        return this._procCache.map(s => ({...s, state: s.tool === 'codex' ? this._codexState() : s.state}));
+    }
+
+    /** Codex is working while today's newest rollout file keeps growing. */
+    _codexState() {
+        const now = GLib.DateTime.new_now_local();
+        let newest = 0;
+        for (const d of [now, now.add_days(-1)]) {
+            const dir = GLib.build_filenamev([CODEX_SESSIONS, d.format('%Y'), d.format('%m'), d.format('%d')]);
+            try {
+                const en = Gio.File.new_for_path(dir).enumerate_children('time::modified', Gio.FileQueryInfoFlags.NONE, null);
+                let info;
+                while ((info = en.next_file(null)))
+                    newest = Math.max(newest, info.get_modification_date_time()?.to_unix() ?? 0);
+                en.close(null);
+            } catch {}
+        }
+        return Date.now() / 1000 - newest < 15 ? 'busy' : 'idle';
+    }
+
+    _apply(sessions) {
+        const enabled = this._settings.get_boolean('enable-ai');
+        sessions.sort((a, b) => {
+            const rank = {waiting: 0, busy: 1, idle: 2};
+            return rank[a.state] - rank[b.state] || (b.since ?? 0) - (a.since ?? 0);
+        });
+        this.sessions = sessions;
+
+        // transitions -> toasts
+        const next = new Map();
+        for (const s of sessions) {
+            const prev = this._prev.get(s.key);
+            next.set(s.key, {state: s.state, since: prev?.state === s.state ? prev.since : Date.now()});
+            if (!enabled || this._first || !prev || prev.state === s.state)
+                continue;
+            if (s.state === 'waiting')
+                this._toastWaiting(s);
+            else if (prev.state === 'busy' && s.state === 'idle' && Date.now() - prev.since > 4000 && !s.passive)
+                this._toastDone(s, Date.now() - prev.since);
+        }
+        this._prev = next;
+        this._first = false;
+
+        this._syncActivity(enabled);
+        this.emit('changed');
+    }
+
+    _isFocused(session) {
+        const win = global.display.focus_window;
+        if (!win || !session.pid)
+            return false;
+        const target = win.get_pid();
+        let pid = session.pid;
+        for (let i = 0; i < 24 && pid > 1; i++) {
+            if (pid === target)
+                return true;
+            const stat = readTextSync(`/proc/${pid}/stat`);
+            pid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) || 0;
+        }
+        return false;
+    }
+
+    _toastDone(s, ms) {
+        if (!this._settings.get_boolean('ai-finish-toast') || this._isFocused(s))
+            return;
+        const mins = Math.round(ms / 60000);
+        this._island.toast({
+            id: `ai-${s.key}`,
+            kind: 'banner',
+            icon: 'object-select-symbolic',
+            title: `${TOOLS[s.tool].name} concluiu`,
+            mood: 'happy',
+            subtitle: `${s.title}${mins >= 1 ? ` · ${mins} min` : ''}`,
+            accent: TOOLS[s.tool].color,
+            duration: 6000,
+            onActivate: () => this.focus(s),
+            tab: 'ai',
+        });
+    }
+
+    _toastWaiting(s) {
+        if (this._isFocused(s))
+            return;
+        // the question itself is already on the island with its buttons
+        const prompts = this._island.services?.prompts?.pending ?? [];
+        if (prompts.some(p => p.session_id && p.session_id === s.sessionId))
+            return;
+        this._island.toast({
+            id: `ai-${s.key}`,
+            kind: 'banner',
+            icon: 'dialog-question-symbolic',
+            title: `${TOOLS[s.tool].name} precisa de você`,
+            subtitle: s.detail || s.title,
+            accent: '#ff9f0a',
+            duration: 9000,
+            onActivate: () => this.focus(s),
+            tab: 'ai',
+        });
+    }
+
+    /** Used share of the 5-hour window of `tool`, or null when unknown. */
+    fiveHourPercent(tool) {
+        const w = this.usage?.limits?.[tool]?.windows?.find(x => x.id === 'five_hour');
+        return w && w.percent !== null && w.percent !== undefined ? Math.round(w.percent) : null;
+    }
+
+    _syncActivity(enabled) {
+        this._lastEnabled = enabled;
+        const busy = this.sessions.filter(s => s.state === 'busy' && !s.passive);
+        const waiting = this.sessions.filter(s => s.state === 'waiting');
+        const leadTool = (waiting[0] ?? busy[0])?.tool;
+        const five = leadTool ? this.fiveHourPercent(leadTool) : null;
+        const sig = `${enabled}|${busy.map(s => s.key + s.title).join(',')}|${waiting.map(s => s.key).join(',')}|${five}`;
+        if (sig === this._signature)
+            return;
+        this._signature = sig;
+        if (!enabled || (!busy.length && !waiting.length)) {
+            this._island.removeActivity('ai');
+            return;
+        }
+        const lead = waiting[0] ?? busy[0];
+        const color = TOOLS[lead.tool].color;
+        const total = busy.length + waiting.length;
+        const center = waiting.length
+            ? `${waiting.length > 1 ? `${waiting.length} aguardando` : 'Aguardando você'}`
+            : total > 1 ? `${total} agentes` : shortTitle(lead.title);
+        this._island.setActivity('ai', {
+            priority: waiting.length ? 70 : 45,
+            accent: color,
+            glow: Boolean(waiting.length),
+            tab: 'ai',
+            center,
+            left: () => new Sparkle({size: 16, color, animate: true}),
+            right: () => {
+                const state = waiting.length
+                    ? new PulseDot({size: 8, color: '#ff9f0a'})
+                    : new Spinner({size: 14, color});
+                if (five === null)
+                    return state;
+                // the 5-hour window at a glance, next to the activity
+                const box = new St.BoxLayout({style_class: 'dil-live-ai-right', y_align: Clutter.ActorAlign.CENTER});
+                const pct = label(`5h ${five}%`, 'dil-live-usage', {ellipsize: false});
+                pct.y_align = Clutter.ActorAlign.CENTER;
+                pct.set_style(`color: ${five >= 90 ? '#ff453a' : five >= 70 ? '#ff9f0a' : 'rgba(255,255,255,0.75)'};`);
+                box.add_child(pct);
+                box.add_child(state);
+                return box;
+            },
+            bubble: () => new Sparkle({size: 16, color, animate: true}),
+        });
+        this._island.refreshIndicators();
+    }
+
+    focus(session) {
+        this._island.collapse();
+        if (!session.pid || !focusProcessWindow(session.pid))
+            this._island.toast({kind: 'banner', icon: 'dialog-information-symbolic', title: session.title, subtitle: 'Janela do terminal não encontrada', duration: 2500});
+    }
+
+    // ------------------------------------------------------------ usage ---
+
+    _scheduleUsage(firstDelaySec) {
+        if (this._usageTimerId)
+            GLib.source_remove(this._usageTimerId);
+        this._usageTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, firstDelaySec, () => {
+            this.refreshUsage();
+            this._usageTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW,
+                this._settings.get_int('ai-usage-interval') * 60, () => {
+                    this.refreshUsage();
+                    return GLib.SOURCE_CONTINUE;
+                });
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Refresh token usage unless it is fresher than `maxAgeSec`. */
+    async refreshUsage(maxAgeSec = 0) {
+        if (this._usageBusy || (maxAgeSec && Date.now() - this.usageAt < maxAgeSec * 1000))
+            return;
+        this._usageBusy = true;
+        this.emit('usage-loading');
+        try {
+            const python = GLib.find_program_in_path('python3') ?? '/usr/bin/python3';
+            const out = await spawnCapture([python, '-I', this._helper], {timeoutSec: 90, cancellable: this._cancellable, cwd: GLib.get_tmp_dir()});
+            this.usage = JSON.parse(out);
+            this.usageError = null;
+            this.usageAt = Date.now();
+        } catch (e) {
+            if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+            this.usageError = e.message;
+        } finally {
+            this._usageBusy = false;
+        }
+        this.emit('usage');
+        if (this._lastEnabled !== undefined)
+            this._syncActivity(this._lastEnabled); // the pill shows the 5-hour share
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        for (const id of [this._pollId, this._usageTimerId, this._soonId, this._limitsId]) {
+            if (id)
+                GLib.source_remove(id);
+        }
+        for (const m of this._monitors)
+            m.cancel();
+        this._monitors = [];
+        this._settings.disconnectObject(this);
+        this._island.removeActivity('ai');
+    }
+}
