@@ -4,6 +4,7 @@
 # Each test is a JS expression evaluated via org.gnome.Shell.Eval that must
 # return 'ok'. A first line "// wait: <ms>" makes it async: the runner waits,
 # then reads globalThis.__result (the test must set it to 'ok' or an error).
+# @ROOT@ in a test is replaced by the repository path.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -17,7 +18,7 @@ cleanup() {
     rm -rf "$TMP" 2>/dev/null || true
 }
 trap cleanup EXIT
-mkdir -p "$TMP/data" "$TMP/cfg/glib-2.0/settings" "$TMP/run"
+mkdir -p "$TMP/data" "$TMP/cfg/glib-2.0/settings" "$TMP/run" "$TMP/cache"
 chmod 700 "$TMP/run"
 
 make -s -C "$ROOT" install XDG_DATA_HOME="$TMP/data" NAME=__skip__ >/dev/null
@@ -31,8 +32,8 @@ fi
 TESTS=()
 for t in "$@"; do TESTS+=("$(realpath "$t")"); done
 
-export XDG_DATA_HOME="$TMP/data" XDG_CONFIG_HOME="$TMP/cfg" XDG_RUNTIME_DIR="$TMP/run" GSETTINGS_BACKEND=keyfile
-export TMP UUID
+export XDG_DATA_HOME="$TMP/data" XDG_CONFIG_HOME="$TMP/cfg" XDG_RUNTIME_DIR="$TMP/run" XDG_CACHE_HOME="$TMP/cache" GSETTINGS_BACKEND=keyfile
+export TMP UUID ROOT
 dbus-run-session -- bash -c '
     gnome-shell --headless --wayland --no-x11 --virtual-monitor 1600x900 >"$TMP/shell.log" 2>&1 &
     SHELL_PID=$!
@@ -47,7 +48,7 @@ dbus-run-session -- bash -c '
     fail=0
     for t in "$@"; do
         name=$(basename "$t")
-        out=$(eval_js "$(cat "$t")")
+        out=$(eval_js "$(sed "s|@ROOT@|$ROOT|g" "$t")")
         wait_ms=$(sed -n "1s|^// wait: *\([0-9]*\).*|\1|p" "$t")
         if [ -n "$wait_ms" ]; then
             sleep "$(awk "BEGIN{print $wait_ms/1000}")"

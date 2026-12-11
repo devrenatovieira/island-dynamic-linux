@@ -10,7 +10,8 @@ import St from 'gi://St';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
-import {dominantColor, resolveCover} from '../lib/utils.js';
+import {dominantColor, resolveCover, resolveFavicon} from '../lib/utils.js';
+import {siteOf} from '../lib/web.js';
 import {Cover, Equalizer} from '../lib/widgets.js';
 
 const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
@@ -72,6 +73,8 @@ export class Player extends EventEmitter {
         this._player = null;
         this.ready = false;
         this.coverPath = null;
+        this.siteIcon = null; // favicon of the web page playing, when known
+        this._siteHost = null;
         this.accent = null;
         this._artUrl = null;
         this._position = 0;
@@ -154,6 +157,28 @@ export class Player extends EventEmitter {
         return this._meta('xesam:url') ?? '';
     }
 
+    /** The web site playing (browsers that publish the page URL), else null. */
+    get site() {
+        return siteOf(this.url);
+    }
+
+    _syncSiteIcon() {
+        const site = this.site;
+        if ((site?.host ?? null) === this._siteHost)
+            return;
+        this._siteHost = site?.host ?? null;
+        this.siteIcon = null;
+        if (!site)
+            return;
+        resolveFavicon(site, this._cancellable).then(path => {
+            if (path && this._siteHost === site.host) {
+                this.siteIcon = path;
+                this.emit('changed');
+                this.emit('cover-changed');
+            }
+        }).catch(() => {});
+    }
+
     /** Track length in seconds (0 if unknown). */
     get length() {
         return Number(this._meta('mpris:length') ?? 0) / 1e6;
@@ -215,6 +240,7 @@ export class Player extends EventEmitter {
     }
 
     _onMetadata() {
+        this._syncSiteIcon();
         // a new song is a new id/title/artist: two songs of one album share the cover
         const key = `${this.trackId}|${this.title}|${this.artist}`;
         const newTrack = key !== this._trackKey && Boolean(this.title);
@@ -257,6 +283,13 @@ export class Player extends EventEmitter {
             this.seekTo(0);
         else
             this._player?.PreviousAsync().catch(() => {});
+    }
+
+    /** Jump forwards/backwards by `seconds` (web videos' ±10 s). */
+    seekBy(seconds) {
+        const len = this.length;
+        const target = this.position + seconds;
+        this.seekTo(len > 0 ? Math.min(target, Math.max(0, len - 1)) : target);
     }
 
     seekTo(seconds) {
@@ -428,10 +461,11 @@ export class MediaService extends EventEmitter {
             glow: true,
             accent: color(),
             tab: 'media',
+            hoverTab: 'media', // the pointer on the music icon opens only the music part
             left: () => {
                 if (this._spec?.intro) {
                     // the name comes first; the cover takes over when the intro ends
-                    const appIcon = this.active?.app?.get_icon() ?? null;
+                    const appIcon = this._sourceIcon(this.active);
                     const icon = new St.Icon({
                         ...(appIcon ? {gicon: appIcon} : {icon_name: 'audio-x-generic-symbolic'}),
                         icon_size: 18,
@@ -441,7 +475,7 @@ export class MediaService extends EventEmitter {
                     return icon;
                 }
                 const cover = new Cover({size: 22, radius: 6});
-                cover.setPath(this.active?.coverPath, this.active?.app?.get_icon() ? null : 'audio-x-generic-symbolic');
+                cover.setPath(this.active?.coverPath ?? this.active?.siteIcon, this.active?.app?.get_icon() ? null : 'audio-x-generic-symbolic');
                 this._covers.add(cover);
                 cover.connect('destroy', () => this._covers.delete(cover));
                 return cover;
@@ -455,6 +489,13 @@ export class MediaService extends EventEmitter {
         };
         this._island.setActivity('media', this._spec);
         this._announce(p);
+    }
+
+    /** The site's favicon for web media, else the player app's icon. */
+    _sourceIcon(p) {
+        if (p?.siteIcon)
+            return new Gio.FileIcon({file: Gio.File.new_for_path(p.siteIcon)});
+        return p?.app?.get_icon() ?? null;
     }
 
     /** Song changed: the pill shows its name for a moment, then the cover. */
@@ -487,7 +528,7 @@ export class MediaService extends EventEmitter {
     _refreshCovers() {
         const p = this.active;
         for (const c of this._covers)
-            c.setPath(p?.coverPath ?? null);
+            c.setPath(p?.coverPath ?? p?.siteIcon ?? null);
         for (const eq of this._eqWidgets)
             eq.setColor(p?.accent ?? '#30d158');
         if (this._spec) {

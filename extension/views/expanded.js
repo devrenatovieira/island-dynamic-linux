@@ -110,6 +110,15 @@ export class ExpandedView {
         this._island.relayout();
     }
 
+    /** Show one page alone (no tab bar, no power menu), e.g. music from its icon. */
+    setSolo(on) {
+        this._solo = Boolean(on);
+        this._tabBar.visible = !this._solo;
+        this._powerButton.visible = !this._solo;
+        if (this._solo)
+            this._togglePower(false);
+    }
+
     get currentTab() {
         return this._current;
     }

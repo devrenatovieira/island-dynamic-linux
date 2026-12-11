@@ -216,6 +216,7 @@ export function disposeNetwork() {
     _soup?.abort();
     _soup = null;
     _colorCache.clear();
+    _faviconMisses.clear();
 }
 
 /** Resolve an MPRIS art URL to a local path, downloading remote art once. */
@@ -240,6 +241,34 @@ export async function resolveCover(url, cancellable = null) {
     const bytes = await soup().send_and_read_async(msg, GLib.PRIORITY_LOW, cancellable);
     if (msg.get_status() !== Soup.Status.OK)
         return null;
+    await Gio.File.new_for_path(path).replace_contents_async(bytes.toArray(), null, false,
+        Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
+    return path;
+}
+
+const _faviconMisses = new Set();
+
+/**
+ * The site's own /favicon.ico, fetched once from the site that is already
+ * playing (no third-party favicon service) and cached per host.
+ * @returns {Promise<string|null>} local path
+ */
+export async function resolveFavicon(site, cancellable = null) {
+    if (!site?.host || _faviconMisses.has(site.host))
+        return null;
+    const dir = GLib.build_filenamev([CACHE_DIR, 'favicons']);
+    const path = GLib.build_filenamev([dir, `${site.host.replace(/[^a-z0-9.-]/gi, '_')}.ico`]);
+    if (GLib.file_test(path, GLib.FileTest.EXISTS))
+        return path;
+    GLib.mkdir_with_parents(dir, 0o700);
+    const msg = Soup.Message.new('GET', `${site.origin}/favicon.ico`);
+    if (!msg)
+        return null;
+    const bytes = await soup().send_and_read_async(msg, GLib.PRIORITY_LOW, cancellable);
+    if (msg.get_status() !== Soup.Status.OK || !bytes.get_size()) {
+        _faviconMisses.add(site.host); // don't ask again this session
+        return null;
+    }
     await Gio.File.new_for_path(path).replace_contents_async(bytes.toArray(), null, false,
         Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
     return path;

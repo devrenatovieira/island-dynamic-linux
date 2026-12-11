@@ -593,7 +593,18 @@ export class Island extends EventEmitter {
 
     // --------------------------------------------------------- expansion ---
 
-    expand(tab = null, {modal = true} = {}) {
+    /**
+     * The tab an activity's icon opens on its own when the pointer rests on
+     * it (the music cover → only the music part), or null.
+     */
+    _hoverSoloTab() {
+        const spec = this._topActivity();
+        if (this._view !== this._views.live || !spec?.hoverTab || !this._views.live.pointerOnLeft())
+            return null;
+        return this._settings.get_strv('tabs').includes(spec.hoverTab) ? spec.hoverTab : null;
+    }
+
+    expand(tab = null, {modal = true, solo = false} = {}) {
         if (this._destroyed)
             return;
         this._cancelTimers();
@@ -606,6 +617,7 @@ export class Island extends EventEmitter {
                 this._toastQueue.unshift(this._toast); // still unanswered: back after collapse
             this._toast = null;
         }
+        this._views.expanded.setSolo(solo);
         this._views.expanded.selectTab(tab);
         if (!this._expanded) {
             this._expanded = true;
@@ -623,6 +635,7 @@ export class Island extends EventEmitter {
         this._cancelTimers();
         this._popModal();
         this._expanded = false;
+        this._views.expanded.setSolo(false);
         this.emit('expanded-changed', false);
         const next = this._toastQueue.shift();
         if (next)
@@ -807,8 +820,10 @@ export class Island extends EventEmitter {
                 // opening would hide the buttons the pointer is heading for.
                 const t = this._toast;
                 const answerable = t && (t.actions?.length || t.choices);
-                if (this._hovered() && !answerable && !pressed && !this._drag?.active)
-                    this.expand('home', {modal: false});
+                if (this._hovered() && !answerable && !pressed && !this._drag?.active) {
+                    const solo = this._hoverSoloTab();
+                    this.expand(solo ?? 'home', {modal: false, solo: Boolean(solo)});
+                }
                 return GLib.SOURCE_REMOVE;
             });
         } else if (!hovered && this._expanded && !this._modalGrab) {

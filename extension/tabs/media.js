@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {formatClock, label, makeIcon} from '../lib/utils.js';
 import {Cover, Equalizer, iconButton, setButtonIcon} from '../lib/widgets.js';
+import {skipMode} from '../lib/web.js';
 import {emptyState, setSliderValue, slider} from './common.js';
 
 export class MediaTab {
@@ -64,9 +66,9 @@ export class MediaTab {
         // transport
         const controls = new St.BoxLayout({style_class: 'dil-media-controls', x_align: Clutter.ActorAlign.CENTER});
         this._shuffle = iconButton('media-playlist-shuffle-symbolic', {size: 16, onClick: () => this._media.active?.toggleShuffle(), accessibleName: 'Aleatório'});
-        this._prev = iconButton('media-skip-backward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._media.active?.previous(), accessibleName: 'Anterior'});
+        this._prev = iconButton('media-skip-backward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._skip(-1), accessibleName: 'Anterior'});
         this._play = iconButton('media-playback-start-symbolic', {size: 26, styleClass: 'dil-icon-button dil-transport dil-play', onClick: () => this._media.active?.playPause(), accessibleName: 'Tocar/Pausar'});
-        this._next = iconButton('media-skip-forward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._media.active?.next(), accessibleName: 'Próxima'});
+        this._next = iconButton('media-skip-forward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._skip(1), accessibleName: 'Próxima'});
         this._loop = iconButton('media-playlist-repeat-symbolic', {size: 16, onClick: () => this._media.active?.cycleLoop(), accessibleName: 'Repetir'});
         for (const b of [this._shuffle, this._prev, this._play, this._next, this._loop])
             controls.add_child(b);
@@ -102,20 +104,31 @@ export class MediaTab {
         this._body.visible = has;
         if (has) {
             const accent = p.accent ?? '#30d158';
-            this._cover.setPath(p.coverPath);
+            this._cover.setPath(p.coverPath ?? p.siteIcon);
             this._title.text = p.title || p.identity;
             this._artist.text = p.artist || p.album || '';
             this._artist.visible = Boolean(this._artist.text);
             const app = p.app;
-            this._appIcon.gicon = app?.get_icon() ?? makeIcon('audio-x-generic-symbolic').gicon;
-            this._source.text = /youtube\.com|youtu\.be/.test(p.url) ? 'YouTube' : app?.get_name() ?? p.identity;
+            this._appIcon.gicon = p.siteIcon
+                ? new Gio.FileIcon({file: Gio.File.new_for_path(p.siteIcon)})
+                : app?.get_icon() ?? makeIcon('audio-x-generic-symbolic').gicon;
+            const site = p.site;
+            this._source.text = /youtube\.com|youtu\.be/.test(p.url) ? 'YouTube' : site?.host ?? app?.get_name() ?? p.identity;
             this._eq.setColor(accent);
             this._eq.setPlaying(p.status === 'Playing');
             setButtonIcon(this._play, p.status === 'Playing' ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic');
             this._play.set_style(`background-color: ${accent};`);
-            this._prev.reactive = true;
-            this._next.reactive = p.canNext;
-            this._next.opacity = p.canNext ? 255 : 90;
+            // web videos rarely know next/previous: then the buttons jump ±10 s
+            const mode = skipMode(p);
+            const seek = mode === 'seek';
+            setButtonIcon(this._prev, seek ? 'media-seek-backward-symbolic' : 'media-skip-backward-symbolic');
+            setButtonIcon(this._next, seek ? 'media-seek-forward-symbolic' : 'media-skip-forward-symbolic');
+            this._prev.accessible_name = seek ? 'Voltar 10 segundos' : 'Anterior';
+            this._next.accessible_name = seek ? 'Avançar 10 segundos' : 'Próxima';
+            this._prev.reactive = mode !== 'none';
+            this._next.reactive = seek || p.canNext;
+            this._prev.opacity = this._prev.reactive ? 255 : 90;
+            this._next.opacity = this._next.reactive ? 255 : 90;
             this._shuffle.visible = p.shuffle !== undefined && p.shuffle !== null;
             this._shuffle.set_style(p.shuffle ? `color: ${accent};` : '');
             this._loop.visible = Boolean(p.loop);
@@ -129,6 +142,20 @@ export class MediaTab {
         this._syncVolume();
         if (relayout)
             this._island.relayout();
+    }
+
+    /** dir: -1 back, +1 forward; tracks when the player knows them, else ±10 s. */
+    _skip(dir) {
+        const p = this._media.active;
+        if (!p)
+            return;
+        const mode = skipMode(p);
+        if (mode === 'seek')
+            p.seekBy(10 * dir);
+        else if (mode === 'track' && dir > 0)
+            p.next();
+        else if (mode === 'track')
+            p.previous();
     }
 
     _syncPlayers() {

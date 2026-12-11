@@ -81,6 +81,18 @@ export class LiveView {
         this._syncTicker();
     }
 
+    /** Is the pointer on the left icon (the music cover, say)? */
+    pointerOnLeft() {
+        const slot = this._left;
+        if (!slot.mapped || !slot.child)
+            return false;
+        const [px, py] = global.get_pointer();
+        const [x, y] = slot.get_transformed_position();
+        const [w, h] = slot.get_transformed_size();
+        const pad = 4;
+        return px >= x - pad && px <= x + w + pad && py >= y - pad && py <= y + h + pad;
+    }
+
     setActivity(spec) {
         if (spec === this._spec && !spec._dirty)
             return;
