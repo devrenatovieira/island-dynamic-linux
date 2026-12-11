@@ -142,6 +142,14 @@
       <default>false</default>
       <summary>Boas-vindas do app de personalização já concluídas</summary>
     </key>
+    <key name="character" type="s">
+      <default>'grumete'</default>
+      <summary>Personagem do mascote (id de characters/characters.json ou 'custom')</summary>
+    </key>
+    <key name="character-image" type="s">
+      <default>''</default>
+      <summary>Imagem própria do mascote (PNG ou SVG), usada quando o personagem é 'custom'</summary>
+    </key>
 
     <!-- Atividades -->
     <key name="enable-media" type="b"><default>true</default><summary>Música/MPRIS</summary></key>

@@ -1,0 +1,90 @@
+[
+  {
+    "id": "grumete",
+    "name": "Grumete",
+    "file": "grumete.png",
+    "author": "Renato Vieira",
+    "license": "GPL-3.0-or-later",
+    "source": "(original)"
+  },
+  {
+    "id": "robot",
+    "name": "Robô",
+    "file": "robot.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F916/"
+  },
+  {
+    "id": "cat",
+    "name": "Gato",
+    "file": "cat.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F431/"
+  },
+  {
+    "id": "fox",
+    "name": "Raposa",
+    "file": "fox.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F98A/"
+  },
+  {
+    "id": "penguin",
+    "name": "Pinguim",
+    "file": "penguin.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F427/"
+  },
+  {
+    "id": "ghost",
+    "name": "Fantasma",
+    "file": "ghost.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F47B/"
+  },
+  {
+    "id": "alien",
+    "name": "Alien",
+    "file": "alien.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F47D/"
+  },
+  {
+    "id": "frog",
+    "name": "Sapo",
+    "file": "frog.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F438/"
+  },
+  {
+    "id": "panda",
+    "name": "Panda",
+    "file": "panda.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F43C/"
+  },
+  {
+    "id": "owl",
+    "name": "Coruja",
+    "file": "owl.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F989/"
+  },
+  {
+    "id": "unicorn",
+    "name": "Unicórnio",
+    "file": "unicorn.svg",
+    "author": "OpenMoji",
+    "license": "CC-BY-SA-4.0",
+    "source": "https://openmoji.org/library/emoji-1F984/"
+  }
+]

@@ -9,3 +9,55 @@ export function normalizeDisplayName(s) {
     const flat = String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
     return [...flat].slice(0, NAME_MAX).join('').trim();
 }
+
+// ---------------------------------------------------------- characters ---
+
+export const CUSTOM_ID = 'custom';
+export const GRUMETE_ID = 'grumete';
+const LICENSES = new Set(['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'GPL-3.0-or-later']);
+const GRUMETE = {
+    id: GRUMETE_ID, name: 'Grumete', file: 'grumete.png',
+    author: 'Renato Vieira', license: 'GPL-3.0-or-later', source: '(original)',
+};
+
+/**
+ * Characters from characters.json: only entries with an id, a name and an
+ * allowed licence; the first of a repeated id wins; Grumete always leads.
+ * @param {string} text
+ * @returns {Array<{id: string, name: string, file: string, author: string, license: string, source: string}>}
+ */
+export function parseManifest(text) {
+    let raw;
+    try {
+        raw = JSON.parse(text);
+    } catch {
+        return [GRUMETE];
+    }
+    const seen = new Set();
+    const out = [];
+    for (const c of Array.isArray(raw) ? raw : []) {
+        if (!c?.id || !c.name || !LICENSES.has(c.license) || seen.has(c.id))
+            continue;
+        seen.add(c.id);
+        out.push(c);
+    }
+    if (!seen.has(GRUMETE_ID))
+        out.unshift(GRUMETE);
+    else if (out[0].id !== GRUMETE_ID)
+        out.unshift(...out.splice(out.findIndex(c => c.id === GRUMETE_ID), 1));
+    return out;
+}
+
+/**
+ * What the mascot should look like. Anything missing falls back to Grumete.
+ * @returns {{type: 'grumete'} | {type: 'image', path: string}}
+ */
+export function resolveCharacter(id, customPath, manifest, dir, exists) {
+    if (id === CUSTOM_ID)
+        return customPath && exists(customPath) ? {type: 'image', path: customPath} : {type: 'grumete'};
+    const c = manifest.find(m => m.id === id);
+    if (!c || c.id === GRUMETE_ID || !c.file)
+        return {type: 'grumete'};
+    const path = `${dir}/${c.file}`;
+    return exists(path) ? {type: 'image', path} : {type: 'grumete'};
+}
