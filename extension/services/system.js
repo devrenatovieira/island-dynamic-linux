@@ -7,6 +7,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {diskLabel, parseMounts} from '../lib/storage.js';
 import {launchDesktop, readTextSync, spawnDetached} from '../lib/utils.js';
 
 const VIRTUAL_IF = /^(lo|docker|veth|br-|virbr|vnet|tun|tap|wg)/;
@@ -121,6 +122,30 @@ export class SystemService extends EventEmitter {
         }
         this._lastNet = {rx, tx, t: now};
         this.emit('stats');
+    }
+
+    // ---------------------------------------------------------- storage ---
+
+    /**
+     * The device's disks, the system disk ('/') first.
+     * @returns {Promise<Array<{mount: string, label: string, fs: string, size: number, free: number, used: number, pct: number}>>}
+     */
+    async disks() {
+        const out = [];
+        for (const {mount, fs} of parseMounts(readTextSync('/proc/mounts'))) {
+            try {
+                // eslint-disable-next-line no-await-in-loop
+                const info = await Gio.File.new_for_path(mount).query_filesystem_info_async(
+                    'filesystem::size,filesystem::free', GLib.PRIORITY_LOW, null);
+                const size = info.get_attribute_uint64('filesystem::size');
+                const free = info.get_attribute_uint64('filesystem::free');
+                if (size > 0)
+                    out.push({mount, label: diskLabel(mount), fs, size, free, used: size - free, pct: (size - free) / size});
+            } catch {
+                // unreadable mounts (permissions, gone) are simply left out
+            }
+        }
+        return out.sort((a, b) => (b.mount === '/') - (a.mount === '/'));
     }
 
     // ------------------------------------------------------- brightness ---

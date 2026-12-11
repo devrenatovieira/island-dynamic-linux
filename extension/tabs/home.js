@@ -5,6 +5,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {formatSize} from '../lib/storage.js';
 import {formatBytesRate, formatTokens, label, makeIcon} from '../lib/utils.js';
 import {Cover, LevelBar, ProgressRing, Sparkle} from '../lib/widgets.js';
 import {TOOLS} from '../services/ai.js';
@@ -23,6 +24,46 @@ function stat(icon, title) {
     const sub = label('', 'dil-stat-sub');
     c.add_child(sub);
     return {actor: c, value, bar, sub};
+}
+
+const tint = v => (v > 85 ? '#ff453a' : v > 65 ? '#ff9f0a' : '#30d158');
+
+/** Storage card: the system disk; a click unfolds every disk of the device. */
+function storageCard(onToggle) {
+    const c = card('dil-stat dil-storage');
+    const head = new St.BoxLayout({style_class: 'dil-stat-head'});
+    head.add_child(makeIcon('drive-harddisk-symbolic', 13, 'dil-stat-icon'));
+    head.add_child(label('Armazenamento', 'dil-stat-title', {xExpand: true}));
+    const value = label('—', 'dil-stat-value', {ellipsize: false});
+    head.add_child(value);
+    const chevron = makeIcon('pan-down-symbolic', 12, 'dil-stat-icon dil-storage-chevron');
+    chevron.y_align = Clutter.ActorAlign.CENTER;
+    head.add_child(chevron);
+    c.add_child(head);
+    const bar = new LevelBar({width: 100, height: 5, color: '#ffffff'});
+    bar.x_expand = true;
+    c.add_child(bar);
+    const sub = label('', 'dil-stat-sub');
+    c.add_child(sub);
+    const details = new St.BoxLayout({vertical: true, style_class: 'dil-storage-details', visible: false});
+    c.add_child(details);
+    const button = new St.Button({child: c, x_expand: true, can_focus: true, style_class: 'dil-storage-button', accessible_name: 'Armazenamento'});
+    button.connect('clicked', () => onToggle());
+    return {actor: button, button, value, bar, sub, details, chevron};
+}
+
+function diskRow(d) {
+    const row = new St.BoxLayout({vertical: true, style_class: 'dil-disk'});
+    const head = new St.BoxLayout({style_class: 'dil-stat-head'});
+    head.add_child(label(d.label, 'dil-disk-name', {xExpand: true}));
+    head.add_child(label(`${Math.round(d.pct * 100)}%`, 'dil-stat-value', {ellipsize: false}));
+    row.add_child(head);
+    const bar = new LevelBar({width: 100, height: 4, color: tint(d.pct * 100)});
+    bar.x_expand = true;
+    bar.set({value: d.pct, color: tint(d.pct * 100)});
+    row.add_child(bar);
+    row.add_child(label(`${formatSize(d.used)} usados · ${formatSize(d.free)} livres · ${formatSize(d.size)} · ${d.mount} (${d.fs})`, 'dil-stat-sub'));
+    return row;
 }
 
 export class HomeTab {
@@ -65,6 +106,10 @@ export class HomeTab {
             stats.add_child(x.actor);
         this.actor.add_child(stats);
 
+        // storage, right under the stats: the system disk, click for every disk
+        this._storage = storageCard(() => this._toggleStorage());
+        this.actor.add_child(this._storage.actor);
+
         // shortcuts
         this._chips = new St.BoxLayout({style_class: 'dil-home-chips'});
         this.actor.add_child(this._chips);
@@ -103,9 +148,32 @@ export class HomeTab {
         this._batTime.visible = Boolean(p.timeText);
     }
 
+    _toggleStorage() {
+        const st = this._storage;
+        st.details.visible = !st.details.visible;
+        st.chevron.gicon = makeIcon(st.details.visible ? 'pan-up-symbolic' : 'pan-down-symbolic').gicon;
+        this._syncStorage();
+        this._island.relayout();
+    }
+
+    async _syncStorage() {
+        const disks = await this._island.services.system?.disks().catch(() => []) ?? [];
+        const st = this._storage;
+        if (!st)
+            return;
+        const main = disks[0];
+        st.value.text = main ? `${Math.round(main.pct * 100)}%` : '—';
+        st.bar.set({value: main?.pct ?? 0, color: tint((main?.pct ?? 0) * 100)});
+        st.sub.text = main ? `${formatSize(main.free)} livres de ${formatSize(main.size)}` : 'Indisponível';
+        st.details.destroy_all_children();
+        for (const d of disks)
+            st.details.add_child(diskRow(d));
+        if (st.details.visible)
+            this._island.relayout();
+    }
+
     _syncStats() {
         const st = this._island.services.system.stats;
-        const tint = v => (v > 85 ? '#ff453a' : v > 65 ? '#ff9f0a' : '#30d158');
         this._cpu.value.text = `${st.cpu}%`;
         this._cpu.bar.set({value: st.cpu / 100, color: tint(st.cpu)});
         this._cpu.sub.text = `${GLib.get_num_processors()} núcleos`;
@@ -217,6 +285,7 @@ export class HomeTab {
         this._syncBattery();
         this._syncChips();
         this._syncStats();
+        this._syncStorage();
         if (again)
             return;
         this._island.services.system?.acquireStats();
@@ -237,6 +306,7 @@ export class HomeTab {
     }
 
     destroy() {
+        this._storage = null; // a disk read still in flight must not touch destroyed actors
         if (this._shown)
             this.onHide();
         const s = this._island.services;

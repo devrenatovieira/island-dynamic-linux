@@ -119,6 +119,11 @@
 .dil-stat-title { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,0.6); }
 .dil-stat-value { font-size: 13px; font-weight: 800; }
 .dil-stat-sub { font-size: 11px; color: rgba(255,255,255,0.5); }
+.dil-storage-button { padding: 0; margin-top: 8px; border-radius: 16px; }
+.dil-storage-button:hover .dil-storage { background-color: rgba(255,255,255,0.1); }
+.dil-storage-details { spacing: 10px; padding-top: 8px; }
+.dil-disk { spacing: 4px; }
+.dil-disk-name { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.85); }
 .dil-home-chips { spacing: 6px; }
 
 /* ------------------------------------------------------------------- media */
