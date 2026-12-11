@@ -1,6 +1,6 @@
 # Ilha Dinâmica para Linux
 
-Uma **Dynamic Island de verdade para o GNOME** (Shell 50/51, Wayland e X11): uma pílula preta no topo da tela que muda de forma com **física de mola**, mostra o que está acontecendo no computador e vira uma central de controle quando você clica.
+Uma **Dynamic Island de verdade para o GNOME** (Shell 46, 50 e 51, Wayland e X11): uma pílula preta no topo da tela que muda de forma com **física de mola**, mostra o que está acontecendo no computador e vira uma central de controle quando você clica.
 
 ```
  repouso          atividade ao vivo              aviso (toast)                     expandida
@@ -30,7 +30,7 @@ Tudo é local: o uso de IA é lido dos arquivos que as próprias CLIs gravam no 
 
 ## Instalar
 
-Requisitos: GNOME Shell 50 ou 51, `python3` (para o uso de tokens), `glib-compile-schemas`.
+Requisitos: GNOME Shell 46 (Ubuntu 24.04 LTS), 50 ou 51, `python3` 3.12+ (para o uso de tokens), `glib-compile-schemas`.
 
 ```bash
 make install        # copia para ~/.local/share/gnome-shell/extensions

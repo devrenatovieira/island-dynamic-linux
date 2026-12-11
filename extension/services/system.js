@@ -11,6 +11,9 @@ import {launchDesktop, readTextSync, spawnDetached} from '../lib/utils.js';
 
 const VIRTUAL_IF = /^(lo|docker|veth|br-|virbr|vnet|tun|tap|wg)/;
 
+// GNOME < 48 has no Main.brightnessManager: talk to gsd-power like the stock slider did.
+const SCREEN_IFACE = 'org.gnome.SettingsDaemon.Power.Screen';
+
 export class SystemService extends EventEmitter {
     constructor(island) {
         super();
@@ -32,8 +35,35 @@ export class SystemService extends EventEmitter {
         this._notif.connectObject('changed::show-banners', () => this.emit('toggles-changed'), this);
         this._color?.connectObject('changed::night-light-enabled', () => this.emit('toggles-changed'), this);
 
+        this._screen = null;
+        this._screenCancel = null;
         const scale = Main.brightnessManager?.globalScale;
-        scale?.connectObject('notify::value', () => this.emit('brightness-changed'), this);
+        if (scale)
+            scale.connectObject('notify::value', () => this.emit('brightness-changed'), this);
+        else
+            this._initScreenProxy();
+    }
+
+    _initScreenProxy() {
+        this._screenCancel = new Gio.Cancellable();
+        Gio.DBusProxy.new_for_bus(Gio.BusType.SESSION, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null,
+            'org.gnome.SettingsDaemon.Power', '/org/gnome/SettingsDaemon/Power', SCREEN_IFACE,
+            this._screenCancel, (o, res) => {
+                try {
+                    this._screen = Gio.DBusProxy.new_for_bus_finish(res);
+                } catch (e) {
+                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.warn(`[ilha] brightness: ${e.message}`);
+                    return;
+                }
+                this._screen.connectObject('g-properties-changed', () => this.emit('brightness-changed'), this);
+                this.emit('brightness-changed');
+            });
+    }
+
+    _screenBrightness() {
+        const v = this._screen?.get_cached_property('Brightness')?.unpack();
+        return Number.isInteger(v) && v >= 0 ? v : null;
     }
 
     // ------------------------------------------------------------- stats ---
@@ -96,17 +126,29 @@ export class SystemService extends EventEmitter {
     // ------------------------------------------------------- brightness ---
 
     get hasBrightness() {
-        return Boolean(Main.brightnessManager?.globalScale);
+        return Boolean(Main.brightnessManager?.globalScale) || this._screenBrightness() !== null;
     }
 
     get brightness() {
-        return Main.brightnessManager?.globalScale?.value ?? 0;
+        const scale = Main.brightnessManager?.globalScale;
+        if (scale)
+            return scale.value;
+        return (this._screenBrightness() ?? 0) / 100;
     }
 
     setBrightness(v) {
+        const clamped = Math.max(0.01, Math.min(1, v));
         const scale = Main.brightnessManager?.globalScale;
-        if (scale)
-            scale.value = Math.max(0.01, Math.min(1, v));
+        if (scale) {
+            scale.value = clamped;
+            return;
+        }
+        if (this._screenBrightness() === null)
+            return;
+        const percent = Math.round(clamped * 100);
+        this._screen.call('org.freedesktop.DBus.Properties.Set',
+            new GLib.Variant('(ssv)', [SCREEN_IFACE, 'Brightness', new GLib.Variant('i', percent)]),
+            Gio.DBusCallFlags.NONE, -1, null, null);
     }
 
     // ---------------------------------------------------------- toggles ---
@@ -186,5 +228,8 @@ export class SystemService extends EventEmitter {
         this._notif.disconnectObject(this);
         this._color?.disconnectObject(this);
         Main.brightnessManager?.globalScale?.disconnectObject(this);
+        this._screenCancel?.cancel();
+        this._screen?.disconnectObject(this);
+        this._screen = null;
     }
 }

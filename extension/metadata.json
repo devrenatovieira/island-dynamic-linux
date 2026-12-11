@@ -2,7 +2,7 @@
   "uuid": "dynamic-island@island-dynamic-linux",
   "name": "Ilha Dinâmica",
   "description": "Uma Dynamic Island de verdade para o GNOME: morph com física de mola, atividades ao vivo (música, timer, gravação, agentes de IA), OSD de volume/brilho, notificações, troca de apps com miniaturas ao vivo, controles de Wi-Fi/Bluetooth/áudio e painel de uso do Claude, Codex e outras IAs.",
-  "shell-version": ["50", "51"],
+  "shell-version": ["46", "50", "51"],
   "url": "https://github.com/devrenatovieira/island-dynamic-linux",
   "settings-schema": "org.gnome.shell.extensions.island-dynamic-linux",
   "gettext-domain": "island-dynamic-linux",

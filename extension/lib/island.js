@@ -636,7 +636,13 @@ export class Island extends EventEmitter {
         if (this._modalGrab)
             return;
         // GNOME 50: the grab always succeeds (Clutter.Grab lost get_seat_state()).
-        this._modalGrab = Main.pushModal(this.actor, {actionMode: Shell.ActionMode.POPUP});
+        // GNOME 46: it can fail while another grab is active; back off then.
+        const grab = Main.pushModal(this.actor, {actionMode: Shell.ActionMode.POPUP});
+        if (grab.get_seat_state && !(grab.get_seat_state() & Clutter.GrabState.KEYBOARD)) {
+            Main.popModal(grab);
+            return;
+        }
+        this._modalGrab = grab;
         try {
             this.actor.grab_key_focus();
             // with a grab, propagation starts at the grab actor, not the stage

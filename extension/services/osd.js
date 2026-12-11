@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Routes the shell's on-screen displays (volume, brightness, mic, keyboard
 // backlight...) into the island. GNOME 50's OsdWindowManager funnels every
-// request through show() / showAll(); showOne() calls show().
+// request through show(icon, label, levels) / showAll(); showOne() calls show().
+// GNOME 46 has a single show(monitorIndex, icon, label, level, maxLevel).
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -68,7 +69,21 @@ export class OsdService {
         this._origShowAll = origShowAll;
         const self = this;
 
-        osd.show = function (icon, label, levels) {
+        osd.show = function (...args) {
+            if (typeof args[0] === 'number') { // GNOME 46
+                const [, icon, label, level, maxLevel] = args;
+                try {
+                    if (self._handle(icon, label, level, maxLevel)) {
+                        this.hideAll();
+                        return;
+                    }
+                } catch (e) {
+                    console.warn(`[ilha] OSD: ${e.message}`);
+                }
+                origShow.apply(this, args);
+                return;
+            }
+            const [icon, label, levels] = args;
             try {
                 const primary = self._island.monitorIndex;
                 const entry = levels?.[primary] ?? Object.values(levels ?? {}).find(Boolean);
@@ -81,6 +96,8 @@ export class OsdService {
             }
             origShow.call(this, icon, label, levels);
         };
+        if (!origShowAll) // GNOME 46: no showAll()
+            return;
         osd.showAll = function (icon, label, level, maxLevel) {
             try {
                 if (self._handle(icon, label, level, maxLevel)) {
