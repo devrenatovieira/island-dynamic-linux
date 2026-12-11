@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Personalizar Ilha
+Comment=Nome, personagem e opções da Ilha Dinâmica
+Exec=gnome-extensions prefs dynamic-island@island-dynamic-linux
+Icon=preferences-desktop-appearance-symbolic
+Terminal=false
+Categories=Settings;GNOME;GTK;
+Keywords=ilha;dynamic;island;mascote;personagem;

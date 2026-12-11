@@ -4,6 +4,10 @@ DATA_HOME ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)
 DEST      := $(DATA_HOME)/gnome-shell/extensions/$(UUID)
 BIN_DIR   ?= $(HOME)/.local/bin
 DIST      := dist
+APPS_DIR  := $(DATA_HOME)/applications
+DESKTOP   := island-dynamic-linux.desktop
+# make install NAME="Fulano" saves the island name without asking
+NAME      ?=
 
 .PHONY: all schemas install uninstall enable disable pack check test test-shell clean prefs logs agent
 
@@ -32,8 +36,11 @@ install: schemas
 	cp -r $(SRC)/* $(DEST)/
 	find $(DEST) -name '__pycache__' -prune -exec rm -rf {} +
 	chmod +x $(DEST)/helpers/ai_usage.py
+	install -Dm644 $(SRC)/data/$(DESKTOP) $(APPS_DIR)/$(DESKTOP)
 	@echo "Instalado em $(DEST)"
+	@echo "App \"Personalizar Ilha\" adicionado ao menu de aplicativos"
 	@echo "Wayland: saia e entre na sessão uma vez; depois: make enable"
+	@bash tools/ask-name.sh $(SRC)/schemas "$(NAME)"
 
 agent:
 	mkdir -p $(BIN_DIR)
@@ -43,6 +50,7 @@ agent:
 uninstall:
 	-gnome-extensions disable $(UUID)
 	rm -rf $(DEST)
+	rm -f $(APPS_DIR)/$(DESKTOP)
 
 enable:
 	gnome-extensions enable $(UUID)
@@ -60,7 +68,8 @@ pack: schemas
 	mkdir -p $(DIST)
 	gnome-extensions pack $(SRC) --force --out-dir=$(DIST) \
 		--extra-source=lib --extra-source=services --extra-source=views \
-		--extra-source=tabs --extra-source=helpers
+		--extra-source=tabs --extra-source=helpers \
+		--extra-source=characters --extra-source=data
 	@ls -lh $(DIST)
 
 clean:

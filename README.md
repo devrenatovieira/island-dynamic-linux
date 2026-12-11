@@ -19,8 +19,8 @@ Uma **Dynamic Island de verdade para o GNOME** (Shell 46, 50 e 51, Wayland e X11
 | **Apps e janelas** | Dock com favoritos/abertos e **miniaturas ao vivo** de todas as janelas. `Super+Alt+A` abre direto; teclas `1`–`9` pulam para a janela; `Enter` volta para a anterior; botão do meio fecha. |
 | **Controles** | Wi-Fi (lista de redes e conexão), Bluetooth (dispositivos com bateria, conectar/desconectar), saída de áudio, volume, brilho, Não perturbe, modo escuro, luz noturna, perfil de energia, captura de tela, bloquear, suspender, desligar. |
 | **IA** | **Limites do plano**: uso da janela de **5 horas** e **semanal** do Claude e do Codex, com barra, % e quando renova. Sessões do **Claude Code** ao vivo (trabalhando / ocioso / **aguardando você**), avisos quando um agente termina ou precisa de você, clique para focar o terminal da sessão. **Uso de tokens** de hoje, das últimas 5 h e de 7 dias (com gráfico, modelos e projetos) para Claude Code e Codex. Outras IAs (Codex, Gemini, Aider, OpenCode, Ollama, Cursor, Copilot, Goose, Qwen) são detectadas pelos processos ou reportam pela CLI `island-agent`. |
-| **Grumete, o piratinha** | Um personagem original e animado que salta ao lado da ilha a cada aviso: fala e gesticula nas notificações, acena preocupado com um "!" quando algo precisa de você, pula de alegria quando o Claude ou o timer terminam. Pisca, olha em volta e volta para dentro quando o aviso some. Clique nele para abrir o aviso. Dá para desligar nas preferências. |
-| **Grumete vigia o sistema** | Avisa quando a memória passa de 90% (e diz qual app está comendo RAM, com botão para fechá-lo), quando um disco está acabando (com "Ver o que ocupa" e "Esvaziar lixeira"), quando o processador ou o SSD esquentam demais, quando um processo trava a CPU por 2 minutos e quando um serviço do sistema falha (com "Ver log"). Não repete o mesmo aviso por 45 min e respeita o Não perturbe (só o crítico passa). `Super+Alt+G`: check-up na hora. |
+| **Mascote (Grumete por padrão)** | Escolha quem salta ao lado da ilha: o **Grumete**, um piratinha original desenhado em código, um dos **10 personagens** do OpenMoji (robô, gato, raposa, pinguim, fantasma, alien, sapo, panda, coruja, unicórnio) ou **uma imagem sua** (PNG ou SVG). O Grumete salta ao lado da ilha a cada aviso: fala e gesticula nas notificações, acena preocupado com um "!" quando algo precisa de você, pula de alegria quando o Claude ou o timer terminam. Pisca, olha em volta e volta para dentro quando o aviso some. Clique nele para abrir o aviso. Os outros personagens fazem os mesmos humores com movimento. Troca na hora pelo app **Personalizar Ilha**. |
+| **O mascote vigia o sistema** | Avisa quando a memória passa de 90% (e diz qual app está comendo RAM, com botão para fechá-lo), quando um disco está acabando (com "Ver o que ocupa" e "Esvaziar lixeira"), quando o processador ou o SSD esquentam demais, quando um processo trava a CPU por 2 minutos e quando um serviço do sistema falha (com "Ver log"). Não repete o mesmo aviso por 45 min e respeita o Não perturbe (só o crítico passa). `Super+Alt+G`: check-up na hora. |
 | **Responder ao Claude** | Pedidos de permissão aparecem na ilha com o comando ou o arquivo: **Permitir**, **Sempre**, **Negar** ou **Terminal**. As perguntas de múltipla escolha do Claude (`AskUserQuestion`) aparecem como lista: clique na opção (ou marque várias e **Enviar**). Responder no terminal também funciona, e o pedido some da ilha. |
 | **Todas as notificações** | Todo banner do sistema aparece na ilha, nunca no banner padrão do GNOME: com foto/ícone, **botões de ação** (Aceitar, Responder…) e o X para fechar. Notificações críticas ficam até você agir. Em tela cheia a ilha some, mas aparece rapidinho para mostrar cada aviso. Volume, brilho, carregador, bateria fraca, fones Bluetooth, rede e timer também. |
 | **Atividades ao vivo** | Gravação de tela (ponto vermelho + tempo, clique para parar), timer/Pomodoro, agentes de IA, música. Duas atividades ao mesmo tempo: a segunda vira uma **bolha satélite**, como no iPhone. |
@@ -33,24 +33,39 @@ Tudo é local: o uso de IA é lido dos arquivos que as próprias CLIs gravam no 
 Requisitos: GNOME Shell 46 (Ubuntu 24.04 LTS), 50 ou 51, `python3` 3.12+ (para o uso de tokens), `glib-compile-schemas`.
 
 ```bash
-make install        # copia para ~/.local/share/gnome-shell/extensions
+git clone https://github.com/devrenatovieira/island-dynamic-linux.git
+cd island-dynamic-linux
+make install        # copia a extensão, cria o app "Personalizar Ilha" e pergunta o seu nome
 make agent          # (opcional) instala a CLI island-agent em ~/.local/bin
 ```
+
+O `make install` pergunta **o nome que vai aparecer na ilha** (numa janela, ou no terminal se não houver tela) e oferece sair da sessão para ativar. Para não perguntar: `make install NAME="Seu nome"`.
 
 No **Wayland** o GNOME só descobre extensões novas ao iniciar a sessão: **saia e entre de novo** uma vez, depois:
 
 ```bash
 make enable         # ou: gnome-extensions enable dynamic-island@island-dynamic-linux
-make prefs          # preferências
+make prefs          # ou abra "Personalizar Ilha" no menu de aplicativos
 ```
 
 Para remover: `make uninstall`. Logs: `make logs`.
+
+## Personalizar
+
+Abra **Personalizar Ilha** no menu de aplicativos (na primeira vez aparecem as boas-vindas):
+
+- **Nome na ilha**: o texto no meio da pílula (até 24 caracteres; vazio esconde). Aplica na hora.
+- **Mascote**: escolha o Grumete, um dos personagens ou **Minha imagem…** para usar qualquer PNG/SVG seu (a imagem é copiada para `~/.local/share/island-dynamic-linux/`). Aplica na hora.
+- **Geral, Visual e Atividades**: posição, tela, comportamento, atalhos, cores, abas e cada tipo de aviso.
+
+Pelo zip do extensions.gnome.org tudo funciona, mas o ícone no menu de apps só é criado pelo `make install`; abra pelo app Extensões.
 
 ## Como usar
 
 | Gesto | Ação |
 |---|---|
 | Mouse em cima | Abre (ligado por padrão). Clicar fixa aberta. Avisos com botões não são cobertos. |
+| Mouse em cima de uma notificação | Mostra a **prévia completa** (texto inteiro, imagem e botões); ao tirar o mouse ela some (fica na central de notificações). Notificações críticas ficam até você responder. |
 | Clique em qualquer parte | Abre na aba do que está aparecendo (aviso, música, timer…); nos ícones de status, abre os Controles. Clique fora ou `Esc` fecha. |
 | Botão do meio | Tocar/pausar |
 | Botão direito | Notificações e agenda |
@@ -131,8 +146,10 @@ Decisões que importam:
 ## Desenvolvimento
 
 ```bash
-make check     # sintaxe JS, schema e Python
-make install   # e saia/entre na sessão (Wayland)
+make check       # sintaxe JS, schema e Python
+make test        # testes unitários (gjs)
+make test-shell  # testes num GNOME Shell headless isolado (não toca a sua sessão)
+make install     # e saia/entre na sessão (Wayland)
 make pack      # gera o .zip para extensions.gnome.org
 ```
 
@@ -140,7 +157,10 @@ Testado num GNOME Shell 50.1 headless isolado (`gnome-shell --headless --virtual
 
 ## Créditos e licença
 
-GPL-3.0-or-later. Estudei e me inspirei nestes projetos (padrões de integração com o GNOME Shell; código reescrito para a API do GNOME 50):
+GPL-3.0-or-later.
+
+Personagens (exceto o Grumete): emojis do [OpenMoji](https://openmoji.org/) – the open-source emoji and icon project, licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Detalhes em [`extension/characters/CREDITS.md`](extension/characters/CREDITS.md).
+ Estudei e me inspirei nestes projetos (padrões de integração com o GNOME Shell; código reescrito para a API do GNOME 50):
 
 - [andrea-wq/gnome-dynamic-island](https://github.com/andrea-wq/gnome-dynamic-island) (GPL-3.0): interceptação de OSD/notificações, fontes de bateria e gravação
 - [RavanaYogan/notch-island](https://github.com/RavanaYogan/notch-island) (MIT): amostragem de CPU/RAM/rede e a ideia do painel de IA
