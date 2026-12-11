@@ -3,6 +3,7 @@
 // buttons, and one page at a time underneath.
 
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {SIGNATURE, label, makeIcon} from '../lib/utils.js';
@@ -26,6 +27,23 @@ const TABS = {
     timer: {cls: TimerTab, title: 'Timer', icon: 'alarm-symbolic'},
 };
 
+// Hovering a tab opens it. "Safe triangle" (menu aim): while the pointer is
+// heading from the tab bar towards the open page it may cross other tabs, so
+// a tab entered inside the triangle pointer→page corners waits instead of
+// switching; it opens once the pointer rests on it.
+const AIM_DELAY = 280; // ms to wait when the pointer is aiming at the page
+const AIM_SAMPLES = 4; // pointer history used as the triangle's apex
+
+/** True when (px, py) lies inside triangle a-b-c (edges included). */
+function inTriangle(px, py, [ax, ay], [bx, by], [cx, cy]) {
+    const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+    const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+    const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+    const neg = d1 < 0 || d2 < 0 || d3 < 0;
+    const pos = d1 > 0 || d2 > 0 || d3 > 0;
+    return !(neg && pos);
+}
+
 export class ExpandedView {
     constructor(island) {
         this._island = island;
@@ -33,8 +51,18 @@ export class ExpandedView {
         this._buttons = new Map();
         this._current = null;
         this._lastChosen = null;
+        this._trail = []; // recent pointer positions, newest last
+        this._aimTimer = 0;
+        this._aimTarget = null;
 
-        this.actor = new St.BoxLayout({vertical: true, style_class: 'dil-expanded'});
+        // reactive so pointer motion over the tabs bubbles up to the aim tracker
+        this.actor = new St.BoxLayout({vertical: true, style_class: 'dil-expanded', reactive: true});
+        this.actor.connect('motion-event', (_a, event) => {
+            this._trail.push(event.get_coords());
+            if (this._trail.length > AIM_SAMPLES)
+                this._trail.shift();
+            return Clutter.EVENT_PROPAGATE;
+        });
         const header = new St.BoxLayout({style_class: 'dil-expanded-header'});
         this._title = label('', 'dil-expanded-title', {xExpand: true});
         this._tabBar = new St.BoxLayout({style_class: 'dil-tabbar', y_align: Clutter.ActorAlign.CENTER});
@@ -97,6 +125,12 @@ export class ExpandedView {
             });
             const badge = new St.Widget({style_class: 'dil-tab-badge', visible: false, x_expand: true, y_expand: true});
             button.connect('clicked', () => this.selectTab(id, {user: true}));
+            button.connect('notify::hover', () => {
+                if (button.hover)
+                    this._onTabHover(id);
+                else if (this._aimTarget === id)
+                    this._cancelAim();
+            });
             this._buttons.set(id, {button, badge});
             const holder = new St.Widget({layout_manager: new Clutter.BinLayout()});
             holder.add_child(button);
@@ -109,6 +143,51 @@ export class ExpandedView {
             this.selectTab(null);
         else
             this._syncButtons();
+    }
+
+    _cancelAim() {
+        if (this._aimTimer)
+            GLib.source_remove(this._aimTimer);
+        this._aimTimer = 0;
+        this._aimTarget = null;
+    }
+
+    /** Pointer moving from the tab bar towards the open page (safe triangle). */
+    _aimingAtPage() {
+        if (this._trail.length < 2 || !this._pageBox.mapped)
+            return false;
+        const [x, y] = this._trail[this._trail.length - 1];
+        const apex = this._trail[0];
+        const [px, py] = this._pageBox.get_transformed_position();
+        const [pw] = this._pageBox.get_transformed_size();
+        if (y <= apex[1]) // not moving down, towards the page
+            return false;
+        return inTriangle(x, y, apex, [px, py], [px + pw, py]);
+    }
+
+    _onTabHover(id) {
+        this._cancelAim();
+        // only a real pointer move: the island opening under a resting pointer does not switch tabs
+        if (!this._island.expanded || id === this._current || this._trail.length < 2)
+            return;
+        if (!this._aimingAtPage()) {
+            this.selectTab(id, {user: true});
+            return;
+        }
+        this._aimTarget = id;
+        const last = this._trail[this._trail.length - 1];
+        this._aimTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AIM_DELAY, () => {
+            this._aimTimer = 0;
+            const target = this._aimTarget;
+            this._aimTarget = null;
+            if (!target || !this._buttons.get(target)?.button.hover)
+                return GLib.SOURCE_REMOVE;
+            if (this._trail[this._trail.length - 1] === last)
+                this.selectTab(target, {user: true}); // pointer rested on the tab
+            else
+                this._onTabHover(target); // still moving: judge the new heading
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     setBadge(id, count) {
@@ -209,12 +288,15 @@ export class ExpandedView {
     }
 
     onHide() {
+        this._cancelAim();
+        this._trail = [];
         this._togglePower(false);
         if (this._current)
             this._pages.get(this._current)?.onHide?.();
     }
 
     destroy() {
+        this._cancelAim();
         this._island.settings.disconnectObject(this);
         for (const page of this._pages.values())
             page.destroy?.();
