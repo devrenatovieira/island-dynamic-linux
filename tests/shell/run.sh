@@ -10,6 +10,9 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 UUID=dynamic-island@island-dynamic-linux
 TMP=$(mktemp -d)
 cleanup() {
+    if [ -n "${KEEP_LOGS:-}" ]; then # e.g. KEEP_LOGS=/some/dir to inspect shell and prefs output
+        mkdir -p "$KEEP_LOGS"; cp "$TMP"/*.log "$KEEP_LOGS"/ 2>/dev/null || true
+    fi
     fusermount3 -u "$TMP/run/doc" 2>/dev/null || fusermount -u "$TMP/run/doc" 2>/dev/null || true
     rm -rf "$TMP" 2>/dev/null || true
 }

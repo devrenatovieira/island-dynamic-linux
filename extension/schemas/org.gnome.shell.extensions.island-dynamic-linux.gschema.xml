@@ -111,7 +111,7 @@
     </key>
     <key name="assistant-shortcut" type="as">
       <default><![CDATA[['<Super><Alt>g']]]></default>
-      <summary>Atalho para o check-up do Grumete</summary>
+      <summary>Atalho para o check-up do mascote</summary>
     </key>
 
     <!-- Visual -->
@@ -161,8 +161,8 @@
     <key name="enable-bluetooth" type="b"><default>true</default><summary>Avisos de Bluetooth</summary></key>
     <key name="enable-network" type="b"><default>true</default><summary>Avisos de rede</summary></key>
     <key name="enable-recording" type="b"><default>true</default><summary>Indicador de gravação de tela</summary></key>
-    <key name="enable-sentinel" type="b"><default>true</default><summary>Grumete vigia memória, disco, temperatura e serviços</summary></key>
-    <key name="enable-mascot" type="b"><default>true</default><summary>Grumete, o piratinha que avisa</summary></key>
+    <key name="enable-sentinel" type="b"><default>true</default><summary>O mascote vigia memória, disco, temperatura e serviços</summary></key>
+    <key name="enable-mascot" type="b"><default>true</default><summary>Mostrar o mascote que avisa (Grumete por padrão)</summary></key>
     <key name="enable-timer" type="b"><default>true</default><summary>Timer</summary></key>
     <key name="enable-ai" type="b"><default>true</default><summary>Atividade de agentes de IA</summary></key>
     <key name="ai-finish-toast" type="b"><default>true</default><summary>Avisar quando um agente termina</summary></key>

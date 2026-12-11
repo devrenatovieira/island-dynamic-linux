@@ -2,9 +2,12 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {CUSTOM_ID, copyCustomImage, normalizeDisplayName, parseManifest} from './lib/profile.js';
 
 const TAB_LABELS = {
     home: 'Início', media: 'Música', apps: 'Apps e janelas', controls: 'Controles',
@@ -59,10 +62,124 @@ function monitorRow(settings) {
     return comboRow(settings, 'monitor', 'Tela', options, 'Ou arraste a ilha até a outra tela');
 }
 
+/** Name on the island: saved (trimmed, max 24) when applied. */
+function nameRow(settings) {
+    const row = new Adw.EntryRow({title: 'Nome na ilha', show_apply_button: true});
+    row.text = settings.get_string('display-name');
+    row.connect('apply', () => {
+        row.text = normalizeDisplayName(row.text);
+        settings.set_string('display-name', row.text);
+    });
+    return row;
+}
+
+/** Picture-card gallery of every character plus "Minha imagem…". */
+function characterGallery(settings, dir, window) {
+    let manifest;
+    try {
+        const [, bytes] = dir.get_child('characters.json').load_contents(null);
+        manifest = parseManifest(new TextDecoder().decode(bytes));
+    } catch {
+        manifest = parseManifest('');
+    }
+    const flow = new Gtk.FlowBox({
+        selection_mode: Gtk.SelectionMode.SINGLE, max_children_per_line: 4, min_children_per_line: 3,
+        homogeneous: true, row_spacing: 12, column_spacing: 12,
+        margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12,
+    });
+    const card = (picture, title) => {
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6, margin_top: 8, margin_bottom: 8});
+        box.append(picture);
+        box.append(new Gtk.Label({label: title, css_classes: ['caption']}));
+        const child = new Gtk.FlowBoxChild({child: box});
+        flow.append(child);
+        return child;
+    };
+    const image = path => {
+        const img = Gtk.Image.new_from_file(path);
+        img.pixel_size = 64;
+        return img;
+    };
+    const ids = new Map();
+    for (const c of manifest)
+        ids.set(card(image(dir.get_child(c.file).get_path()), c.name), c.id);
+
+    const customImage = new Gtk.Image({icon_name: 'list-add-symbolic', pixel_size: 64});
+    const syncCustom = () => {
+        const path = settings.get_string('character-image');
+        if (path && GLib.file_test(path, GLib.FileTest.EXISTS))
+            customImage.set_from_file(path);
+        else
+            customImage.icon_name = 'list-add-symbolic';
+        customImage.pixel_size = 64;
+    };
+    syncCustom();
+    const customChild = card(customImage, 'Minha imagem…');
+    ids.set(customChild, CUSTOM_ID);
+
+    let syncing = false;
+    const sync = () => {
+        const id = settings.get_string('character');
+        const child = [...ids].find(([, v]) => v === id)?.[0] ?? flow.get_child_at_index(0);
+        syncing = true;
+        flow.select_child(child);
+        syncing = false;
+    };
+    const pick = () => {
+        const filters = new Gio.ListStore({item_type: Gtk.FileFilter});
+        const filter = new Gtk.FileFilter({name: 'Imagens PNG ou SVG'});
+        filter.add_mime_type('image/png');
+        filter.add_mime_type('image/svg+xml');
+        filters.append(filter);
+        const dialog = new Gtk.FileDialog({title: 'Escolha a imagem do mascote', filters, default_filter: filter});
+        dialog.open(window, null, (d, res) => {
+            try {
+                const path = copyCustomImage(d.open_finish(res), GLib.get_user_data_dir());
+                settings.set_string('character-image', path);
+                settings.set_string('character', CUSTOM_ID);
+            } catch (e) {
+                if (!e.matches?.(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+                    console.warn(`[ilha] imagem: ${e.message}`);
+            }
+            sync();
+        });
+    };
+    flow.connect('child-activated', (f, child) => {
+        if (syncing)
+            return;
+        if (child === customChild)
+            pick();
+        else
+            settings.set_string('character', ids.get(child));
+    });
+    const handlers = [
+        settings.connect('changed::character', sync),
+        settings.connect('changed::character-image', syncCustom),
+    ];
+    flow.connect('destroy', () => handlers.forEach(h => settings.disconnect(h)));
+    sync();
+    return flow;
+}
+
 export default class DynamicIslandPrefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
+        const charDir = Gio.File.new_for_path(this.path).get_child('characters');
         window.set_default_size(640, 760);
+
+        // ---------------------------------------------------------- Perfil
+        const profile = new Adw.PreferencesPage({title: 'Perfil', icon_name: 'avatar-default-symbolic'});
+        const you = new Adw.PreferencesGroup({title: 'Você', description: 'O nome aparece no meio da ilha. Deixe vazio para não mostrar nada.'});
+        you.add(nameRow(settings));
+        profile.add(you);
+        const chars = new Adw.PreferencesGroup({
+            title: 'Mascote',
+            description: 'Quem pula ao lado da ilha para te avisar. Escolha um personagem ou use uma imagem sua (PNG ou SVG).',
+        });
+        chars.add(switchRow(settings, 'enable-mascot', 'Mostrar o mascote', 'Clique nele para abrir o aviso'));
+        chars.add(characterGallery(settings, charDir, window));
+        profile.add(chars);
+        window.add(profile);
 
         // ---------------------------------------------------------- Geral
         const general = new Adw.PreferencesPage({title: 'Geral', icon_name: 'preferences-system-symbolic'});
@@ -125,7 +242,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
             title: 'Atalhos',
             description: 'Clique em qualquer parte: abre · Mouse em cima: abre (clique para fixar) · Botão do meio: tocar/pausar · Botão direito: notificações e agenda · Esc: fecha · ←/→: abas · 1–9: janela na aba Apps',
         });
-        for (const [key, title] of [['toggle-shortcut', 'Abrir/fechar a ilha'], ['apps-shortcut', 'Trocar de app'], ['assistant-shortcut', 'Check-up do Grumete']]) {
+        for (const [key, title] of [['toggle-shortcut', 'Abrir/fechar a ilha'], ['apps-shortcut', 'Trocar de app'], ['assistant-shortcut', 'Check-up do mascote']]) {
             const row = new Adw.EntryRow({title, show_apply_button: true});
             row.text = settings.get_strv(key)[0] ?? '';
             row.connect('apply', () => {
@@ -202,8 +319,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         // ------------------------------------------------------ Atividades
         const act = new Adw.PreferencesPage({title: 'Atividades', icon_name: 'emblem-synchronizing-symbolic'});
         const live = new Adw.PreferencesGroup({title: 'Atividades ao vivo e avisos'});
-        live.add(switchRow(settings, 'enable-mascot', 'Grumete, o piratinha', 'Pula ao lado da ilha para avisar; clique nele para abrir o aviso'));
-        live.add(switchRow(settings, 'enable-sentinel', 'Grumete vigia o sistema', 'Avisa de memória cheia, disco acabando, CPU quente ou travada e serviços com falha'));
+        live.add(switchRow(settings, 'enable-sentinel', 'Mascote vigia o sistema', 'Avisa de memória cheia, disco acabando, CPU quente ou travada e serviços com falha'));
         live.add(switchRow(settings, 'enable-media', 'Música', 'Capa + equalizador enquanto toca (qualquer player MPRIS)'));
         live.add(switchRow(settings, 'track-change-toast', 'Avisar troca de faixa'));
         live.add(switchRow(settings, 'enable-osd', 'Volume e brilho', 'Substitui o pop-up padrão do GNOME'));
@@ -226,5 +342,35 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         ai.add(spinRow(settings, 'ai-usage-interval', 'Atualizar uso de tokens a cada (min)', 1, 120, 1));
         act.add(ai);
         window.add(act);
+
+        if (!settings.get_boolean('onboarded'))
+            this._welcome(window, settings, charDir);
+    }
+
+    /** First run: name and character, then the usual pages. */
+    _welcome(window, settings, charDir) {
+        const name = nameRow(settings);
+        const group = new Adw.PreferencesGroup();
+        group.add(name);
+        group.add(characterGallery(settings, charDir, window));
+        const start = new Gtk.Button({label: 'Começar', css_classes: ['suggested-action', 'pill'], halign: Gtk.Align.CENTER, margin_top: 18});
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin_bottom: 24, margin_start: 12, margin_end: 12});
+        box.append(new Gtk.Image({icon_name: 'avatar-default-symbolic', pixel_size: 96, margin_top: 24, css_classes: ['dim-label']}));
+        box.append(new Gtk.Label({label: 'Bem-vindo à Ilha Dinâmica', css_classes: ['title-1'], wrap: true, justify: Gtk.Justification.CENTER}));
+        box.append(new Gtk.Label({
+            label: 'Escolha como a ilha vai te chamar e quem vai pular ao lado dela para te avisar das coisas. Dá para mudar tudo depois aqui mesmo.',
+            wrap: true, justify: Gtk.Justification.CENTER, css_classes: ['dim-label'],
+        }));
+        box.append(group);
+        box.append(start);
+        const view = new Adw.ToolbarView({content: new Gtk.ScrolledWindow({child: new Adw.Clamp({child: box}), vexpand: true})});
+        view.add_top_bar(new Adw.HeaderBar());
+        const page = new Adw.NavigationPage({title: 'Boas-vindas', child: view});
+        start.connect('clicked', () => {
+            settings.set_string('display-name', normalizeDisplayName(name.text));
+            settings.set_boolean('onboarded', true);
+            window.pop_subpage();
+        });
+        window.push_subpage(page);
     }
 }

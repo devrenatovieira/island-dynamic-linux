@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The user's profile: display name and mascot character. Pure logic, shared by
-// the shell side and the preferences app (and unit-tested with plain gjs).
+// The user's profile: display name and mascot character. Shared by the shell
+// side and the preferences app; no St/Shell/Gtk, so plain gjs can test it.
+
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 export const NAME_MAX = 24;
 
@@ -60,4 +63,27 @@ export function resolveCharacter(id, customPath, manifest, dir, exists) {
         return {type: 'grumete'};
     const path = `${dir}/${c.file}`;
     return exists(path) ? {type: 'image', path} : {type: 'grumete'};
+}
+
+/**
+ * Copy the user's picture into <dataDir>/island-dynamic-linux so it survives
+ * the original being moved. Older copies go; a fresh name each time makes the
+ * shell notice the new picture.
+ * @param {Gio.File} file a PNG or SVG
+ * @param {string} dataDir usually GLib.get_user_data_dir()
+ * @returns {string} the copy's path
+ */
+export function copyCustomImage(file, dataDir) {
+    const ext = /\.svg$/i.test(file.get_basename() ?? '') ? 'svg' : 'png';
+    const dir = GLib.build_filenamev([dataDir, 'island-dynamic-linux']);
+    GLib.mkdir_with_parents(dir, 0o755);
+    const folder = Gio.File.new_for_path(dir);
+    const old = folder.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+    for (let info; (info = old.next_file(null));) {
+        if (info.get_name().startsWith('character-'))
+            folder.get_child(info.get_name()).delete(null);
+    }
+    const dest = folder.get_child(`character-${GLib.uuid_string_random()}.${ext}`);
+    file.copy(dest, Gio.FileCopyFlags.OVERWRITE, null, null);
+    return dest.get_path();
 }
