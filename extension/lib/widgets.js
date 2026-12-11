@@ -6,6 +6,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import {marqueePlan} from './marquee.js';
 import {hexToRgb, makeIcon} from './utils.js';
 
 function setSource(cr, hex, alpha = 1) {
@@ -434,3 +435,125 @@ export function iconButton(icon, {size = 16, styleClass = 'dil-icon-button', onC
 export function setButtonIcon(button, icon) {
     button.child.gicon = makeIcon(icon).gicon;
 }
+
+/**
+ * Ticker-tape label: shows the text still when it fits; otherwise the whole
+ * text slides left, a copy follows after a gap and the loop starts over, like
+ * a shop sign. `maxWidth` caps how wide it asks to be (the pill uses it).
+ */
+export const Marquee = GObject.registerClass(
+class Marquee extends St.Widget {
+    _init({text = '', styleClass = '', maxWidth = Infinity, speed = 30, gap = 32, pauseMs = 1200} = {}) {
+        super._init({clip_to_allocation: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._maxWidth = maxWidth;
+        this._opts = {speed, gap};
+        this._pauseMs = pauseMs;
+        this._track = new St.BoxLayout();
+        this._a = new St.Label({style_class: styleClass, y_align: Clutter.ActorAlign.CENTER});
+        this._b = new St.Label({style_class: styleClass, y_align: Clutter.ActorAlign.CENTER, visible: false});
+        this._spacer = new St.Widget({width: gap, visible: false});
+        this._track.add_child(this._a);
+        this._track.add_child(this._spacer);
+        this._track.add_child(this._b);
+        this.add_child(this._track);
+        this.scrolling = false;
+        this._plan = null;
+        this._loopId = 0;
+        this.text = text;
+        this.connect('notify::mapped', () => this._restart());
+        this.connect('destroy', () => this._stop());
+    }
+
+    get text() {
+        return this._a.text;
+    }
+
+    set text(t) {
+        if (t === this._a?.text)
+            return;
+        this._a.text = t ?? '';
+        this._b.text = t ?? '';
+        this._plan = null;
+        this.queue_relayout();
+    }
+
+    setMaxWidth(w) {
+        this._maxWidth = w;
+        this.queue_relayout();
+    }
+
+    vfunc_get_preferred_width(forHeight) {
+        const [, nat] = this._a.get_preferred_width(forHeight);
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        return [0, Math.min(nat, this._maxWidth * scale)];
+    }
+
+    vfunc_get_preferred_height(forWidth) {
+        return this._a.get_preferred_height(-1);
+    }
+
+    vfunc_allocate(box) {
+        this.set_allocation(box);
+        const [, textW] = this._a.get_preferred_width(-1);
+        const [, trackW] = this._track.get_preferred_width(-1);
+        const h = box.get_height();
+        const child = new Clutter.ActorBox();
+        child.set_origin(0, 0);
+        child.set_size(Math.max(trackW, textW), h);
+        this._track.allocate(child);
+        const plan = marqueePlan(textW, box.get_width(), this._opts);
+        if (this._plan?.scroll !== plan.scroll || this._plan?.distance !== plan.distance) {
+            this._plan = plan;
+            // relayout must not happen inside allocate: defer the switch
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._restart();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _stop() {
+        if (this._loopId)
+            GLib.source_remove(this._loopId);
+        this._loopId = 0;
+        this._track?.remove_transition('translation-x');
+        if (this._track)
+            this._track.translation_x = 0;
+    }
+
+    _restart() {
+        if (!this._track)
+            return;
+        this._stop();
+        const plan = this._plan;
+        // without animations ease() ends at once: the loop would never yield
+        this.scrolling = Boolean(plan?.scroll) && this.mapped && St.Settings.get().enable_animations;
+        this._spacer.visible = this._b.visible = Boolean(plan?.scroll);
+        if (this.scrolling)
+            this._scheduleLap(plan);
+    }
+
+    /**
+     * One lap after a pause. The next lap is always scheduled from a timer,
+     * never from inside ease(): Clutter skips eases of actors that aren't on
+     * screen and reports them finished at once, which would recurse.
+     */
+    _scheduleLap(plan) {
+        this._loopId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._pauseMs, () => {
+            this._loopId = 0;
+            if (!this.scrolling || this._plan !== plan)
+                return GLib.SOURCE_REMOVE;
+            this._track.translation_x = 0;
+            this._track.ease({
+                translation_x: -plan.distance,
+                duration: plan.durationMs,
+                mode: Clutter.AnimationMode.LINEAR,
+                onStopped: finished => {
+                    if (finished && this.scrolling && this._plan === plan && !this._loopId)
+                        this._scheduleLap(plan);
+                },
+            });
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+});

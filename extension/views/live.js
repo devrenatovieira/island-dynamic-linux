@@ -9,6 +9,10 @@ import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 import St from 'gi://St';
 
 import {label} from '../lib/utils.js';
+import {Marquee} from '../lib/widgets.js';
+
+// an activity that asks for it (a session's name) scrolls through this width
+const MARQUEE_W = 120;
 import {StatusIcons, clockText} from './idle.js';
 
 export class LiveView {
@@ -17,7 +21,7 @@ export class LiveView {
         this._spec = null;
         this.actor = new St.BoxLayout({style_class: 'dil-live', y_align: Clutter.ActorAlign.CENTER});
         this._left = new St.Bin({style_class: 'dil-live-left', y_align: Clutter.ActorAlign.CENTER});
-        this._center = label('', 'dil-live-center', {xExpand: true});
+        this._center = new Marquee({styleClass: 'dil-live-center'});
         this._right = new St.Bin({style_class: 'dil-live-right', y_align: Clutter.ActorAlign.CENTER});
         this._clock = label('', 'dil-live-clock', {ellipsize: false});
         this._clock.y_align = Clutter.ActorAlign.CENTER;
@@ -103,6 +107,7 @@ export class LiveView {
         this._left.set_child(spec.left?.() ?? null);
         this._right.set_child(spec.right?.() ?? null);
         const text = spec.center ?? '';
+        this._center.setMaxWidth(spec.marquee ? MARQUEE_W : Infinity);
         this._center.text = text;
         this._center.visible = Boolean(text);
         this.actor.style_class = text ? 'dil-live dil-live-wide' : 'dil-live';

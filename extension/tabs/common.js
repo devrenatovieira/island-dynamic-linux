@@ -5,6 +5,7 @@ import St from 'gi://St';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {label, makeIcon} from '../lib/utils.js';
+import {Marquee} from '../lib/widgets.js';
 
 export function card(styleClass = '', vertical = true) {
     return new St.BoxLayout({vertical, style_class: `dil-card ${styleClass}`.trim(), x_expand: true});
@@ -48,14 +49,14 @@ export function pill(text, {icon = null, onClick = null, styleClass = ''} = {}) 
 }
 
 /** A clickable list row: icon, title/subtitle, trailing widget. */
-export function listRow({icon = null, iconActor = null, title = '', subtitle = '', trailing = null, onClick = null, styleClass = ''} = {}) {
+export function listRow({icon = null, iconActor = null, title = '', subtitle = '', trailing = null, onClick = null, styleClass = '', marquee = false} = {}) {
     const box = new St.BoxLayout({style_class: 'dil-list-row-content', x_expand: true});
     if (iconActor)
         box.add_child(iconActor);
     else if (icon)
         box.add_child(makeIcon(icon, 18, 'dil-list-row-icon'));
     const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-    text.add_child(label(title, 'dil-list-row-title'));
+    text.add_child(marquee ? new Marquee({text: title, styleClass: 'dil-list-row-title'}) : label(title, 'dil-list-row-title'));
     if (subtitle)
         text.add_child(label(subtitle, 'dil-list-row-subtitle'));
     box.add_child(text);

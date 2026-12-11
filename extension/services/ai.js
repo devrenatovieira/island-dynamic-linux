@@ -20,14 +20,6 @@ import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 import {focusProcessWindow, label, listDir, readText, readTextSync, spawnCapture} from '../lib/utils.js';
 import {PulseDot, Sparkle, Spinner} from '../lib/widgets.js';
 
-const TITLE_MAX = 14;
-
-/** "Projeto da ilha dinâmica" -> "Projeto da il…": the pill only needs the start. */
-export function shortTitle(title) {
-    const t = (title ?? '').trim();
-    return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1).trimEnd()}…` : t;
-}
-
 export const TOOLS = {
     claude: {name: 'Claude', color: '#d97757'},
     codex: {name: 'Codex', color: '#10a37f'},
@@ -465,13 +457,14 @@ export class AiService extends EventEmitter {
         const total = busy.length + waiting.length;
         const center = waiting.length
             ? `${waiting.length > 1 ? `${waiting.length} aguardando` : 'Aguardando você'}`
-            : total > 1 ? `${total} agentes` : shortTitle(lead.title);
+            : total > 1 ? `${total} agentes` : (lead.title ?? '').trim();
         this._island.setActivity('ai', {
             priority: waiting.length ? 70 : 45,
             accent: color,
             glow: Boolean(waiting.length),
             tab: 'ai',
             center,
+            marquee: true, // a long session name scrolls by like a shop sign
             left: () => new Sparkle({size: 16, color, animate: true}),
             right: () => {
                 const state = waiting.length
