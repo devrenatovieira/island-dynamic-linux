@@ -64,6 +64,9 @@ export function label(text = '', styleClass = '', {ellipsize = true, xExpand = f
     return l;
 }
 
+/** Author signature shown on the island. */
+export const SIGNATURE = '@rvieira00';
+
 export function formatClock(seconds) {
     seconds = Math.max(0, Math.round(seconds));
     const h = Math.floor(seconds / 3600);

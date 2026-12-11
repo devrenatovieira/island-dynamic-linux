@@ -18,6 +18,8 @@
 .dil-idle { height: 30px; min-width: 120px; padding: 0 18px; spacing: 8px; }
 .dil-idle-empty { min-width: 128px; padding: 0; }
 .dil-idle-clock { font-size: 13.5px; font-weight: 700; color: #ffffff; }
+.dil-signature { font-size: 10.5px; font-weight: 600; color: rgba(255,255,255,0.5); }
+.dil-signature-footer { padding-right: 4px; }
 .dil-dot { width: 6px; height: 6px; border-radius: 3px; }
 .dil-dot-unread { background-color: #0a84ff; }
 .dil-dot-ai { background-color: #ff9f0a; }

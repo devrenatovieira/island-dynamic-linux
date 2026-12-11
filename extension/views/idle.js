@@ -8,7 +8,7 @@ import GLib from 'gi://GLib';
 import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 import St from 'gi://St';
 
-import {label, makeIcon} from '../lib/utils.js';
+import {SIGNATURE, label, makeIcon} from '../lib/utils.js';
 
 /** Clock text shared by the idle pill and the live activities. */
 export function clockText(settings, iface, {date = false} = {}) {
@@ -104,8 +104,11 @@ export class IdleView {
         this._clock.y_align = Clutter.ActorAlign.CENTER;
         this._status = new StatusIcons(island, this);
         this._rightDot = new St.Widget({style_class: 'dil-dot dil-dot-ai', y_align: Clutter.ActorAlign.CENTER});
+        this._signature = label(SIGNATURE, 'dil-signature', {ellipsize: false, xExpand: true});
+        this._signature.x_align = Clutter.ActorAlign.CENTER;
         this.actor.add_child(this._leftDot);
         this.actor.add_child(this._clock);
+        this.actor.add_child(this._signature);
         this.actor.add_child(this._status.actor);
         this.actor.add_child(this._rightDot);
 

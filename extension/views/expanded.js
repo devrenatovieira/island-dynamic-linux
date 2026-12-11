@@ -5,7 +5,7 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
-import {label, makeIcon} from '../lib/utils.js';
+import {SIGNATURE, label, makeIcon} from '../lib/utils.js';
 import {Sparkle, iconButton} from '../lib/widgets.js';
 import {pill} from '../tabs/common.js';
 import {HomeTab} from '../tabs/home.js';
@@ -55,6 +55,9 @@ export class ExpandedView {
         this.actor.add_child(header);
         this.actor.add_child(this._powerBar);
         this.actor.add_child(this._pageBox);
+        const signature = label(SIGNATURE, 'dil-signature dil-signature-footer', {ellipsize: false});
+        signature.x_align = Clutter.ActorAlign.END;
+        this.actor.add_child(signature);
 
         this._buildTabBar();
         island.settings.connectObject('changed::tabs', () => this._buildTabBar(), this);
