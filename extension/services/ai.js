@@ -17,6 +17,7 @@ import St from 'gi://St';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {usageBadge} from '../lib/countdown.js';
 import {focusProcessWindow, label, listDir, readText, readTextSync, spawnCapture} from '../lib/utils.js';
 import {PulseDot, Sparkle, Spinner} from '../lib/widgets.js';
 
@@ -438,13 +439,19 @@ export class AiService extends EventEmitter {
         return w && w.percent !== null && w.percent !== undefined ? Math.round(w.percent) : null;
     }
 
+    /** When the 5-hour window renews (epoch seconds), or null. */
+    fiveHourReset(tool) {
+        return this.usage?.limits?.[tool]?.windows?.find(x => x.id === 'five_hour')?.resets_at ?? null;
+    }
+
     _syncActivity(enabled) {
         this._lastEnabled = enabled;
         const busy = this.sessions.filter(s => s.state === 'busy' && !s.passive);
         const waiting = this.sessions.filter(s => s.state === 'waiting');
         const leadTool = (waiting[0] ?? busy[0])?.tool;
         const five = leadTool ? this.fiveHourPercent(leadTool) : null;
-        const sig = `${enabled}|${busy.map(s => s.key + s.title).join(',')}|${waiting.map(s => s.key).join(',')}|${five}`;
+        const resetsAt = leadTool ? this.fiveHourReset(leadTool) : null;
+        const sig = `${enabled}|${busy.map(s => s.key + s.title).join(',')}|${waiting.map(s => s.key).join(',')}|${five}|${resetsAt}`;
         if (sig === this._signature)
             return;
         this._signature = sig;
@@ -474,8 +481,21 @@ export class AiService extends EventEmitter {
                     return state;
                 // the 5-hour window at a glance, next to the activity
                 const box = new St.BoxLayout({style_class: 'dil-live-ai-right', y_align: Clutter.ActorAlign.CENTER});
-                const pct = label(`5h ${five}%`, 'dil-live-usage', {ellipsize: false});
+                // time left until the window renews, then the share used: "3h15 30%"
+                const badge = () => usageBadge(five, resetsAt, Math.floor(Date.now() / 1000));
+                const pct = label(badge(), 'dil-live-usage', {ellipsize: false});
                 pct.y_align = Clutter.ActorAlign.CENTER;
+                let tick = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 30, () => {
+                    const text = badge();
+                    if (text.length !== pct.text.length)
+                        this._island.relayout(); // "1h00" → "59m": the pill resizes
+                    pct.text = text;
+                    return GLib.SOURCE_CONTINUE;
+                });
+                pct.connect('destroy', () => {
+                    GLib.source_remove(tick);
+                    tick = 0;
+                });
                 pct.set_style(`color: ${five >= 90 ? '#ff453a' : five >= 70 ? '#ff9f0a' : 'rgba(255,255,255,0.75)'};`);
                 box.add_child(pct);
                 box.add_child(state);
