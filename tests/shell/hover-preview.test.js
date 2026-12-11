@@ -37,6 +37,9 @@
     };
 
     globalThis.__result = 'pendente';
+    // real agents and the system watcher on this machine would queue their own notices
+    isl.settings.set_boolean('enable-ai', false);
+    isl.settings.set_boolean('enable-sentinel', false);
     move(5, 880);
     isl._toastQueue.length = 0; // e.g. the shell's own "unsafe mode" notice
     if (isl._toast)
@@ -83,6 +86,8 @@
     after(t3 + delay + 500, () => {
         check(!isl._previewing, 'banner de IA abriu prévia');
         move(5, 880);
+        isl.settings.reset('enable-ai');
+        isl.settings.reset('enable-sentinel');
         globalThis.__result = 'ok';
     });
     return 'started';

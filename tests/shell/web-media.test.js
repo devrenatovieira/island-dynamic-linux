@@ -43,7 +43,9 @@
     Gio.File.new_for_path('@ROOT@/extension/characters/grumete.png')
         .copy(Gio.File.new_for_path(`${favDir}/youtube.com.ico`), Gio.FileCopyFlags.OVERWRITE, null, null);
     move(5, 880);
-    isl.settings.set_boolean('enable-ai', false); // real agents on this machine would outrank the music
+    // real agents and the system watcher on this machine would cover the music
+    isl.settings.set_boolean('enable-ai', false);
+    isl.settings.set_boolean('enable-sentinel', false);
     isl._toastQueue.length = 0;
     if (isl._toast)
         isl.dismissToast();
@@ -76,7 +78,12 @@
     });
     // pointer on the music icon: only the music part opens
     step(3500, () => {
-        check(isl._views.live.actor.mapped && isl._topActivity()?.tab === 'media', 'pílula não está mostrando a música');
+        isl._toastQueue.length = 0;
+        if (isl._toast)
+            isl.dismissToast();
+    });
+    step(300, () => {
+        check(isl._views.live.actor.mapped && isl._topActivity()?.tab === 'media', `pílula não está mostrando a música: view=${isl._view?.constructor?.name} top=${isl._topActivity()?.tab} toast=${isl._toast?.title} expanded=${isl._expanded}`);
         move(...centerOf(isl._views.live._left));
     });
     step(delay + 600, () => {
@@ -96,6 +103,7 @@
         check(ex._tabBar.visible, 'barra de abas sumiu no hover normal');
         move(5, 880);
         isl.settings.reset('enable-ai');
+        isl.settings.reset('enable-sentinel');
         globalThis.__result = 'ok';
     });
     return 'started';
