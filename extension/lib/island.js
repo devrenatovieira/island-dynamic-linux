@@ -14,6 +14,7 @@ import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {hoverPolicy} from './hover.js';
 import {MOTION, SpringSystem} from './spring.js';
+import {islandTint} from './tint.js';
 import {rgba} from './utils.js';
 import {IdleView} from '../views/idle.js';
 import {LiveView, Bubble} from '../views/live.js';
@@ -101,6 +102,7 @@ export class Island extends EventEmitter {
             'changed::idle-content', () => this.relayout(),
             'changed::island-opacity', () => this._forceStyle(),
             'changed::accent-color', () => this._forceStyle(),
+            'changed::media-tint', () => this._forceStyle(),
             'changed::show-in-fullscreen', () => this._syncVisibility(),
             this);
         global.display.connectObject('in-fullscreen-changed', () => this._syncVisibility(), this);
@@ -289,7 +291,7 @@ export class Island extends EventEmitter {
         const shadow = g > 0.02
             ? `box-shadow: 0 2px ${Math.round(10 + 14 * g)}px ${Math.round(2 * g)}px ${rgba(glowColor, (0.55 * g).toFixed(3))};`
             : 'box-shadow: 0 4px 16px rgba(0,0,0,0.35);';
-        const style = `border-radius: ${radius}; background-color: rgba(0,0,0,${alpha}); ${shadow}`;
+        const style = `border-radius: ${radius}; background-color: ${islandTint(this._tintColor(), alpha)}; ${shadow}`;
         if (style !== this._lastStyle) {
             this._lastStyle = style;
             this._bg.set_style(style);
@@ -359,6 +361,7 @@ export class Island extends EventEmitter {
         const glow = this._view === this._views.live && this._topActivity()?.glow && this._settings.get_boolean('media-glow') ? 1 : 0;
         const second = !this._expanded && !this._toast ? this._secondActivity() : null;
         this._springs.setTargets({w, h, glow, bo: second ? 1 : 0, bx: 0}, {immediate});
+        this._applyFrame(this._springs.values()); // the tint follows tab and activity at once
     }
 
     _measure(view) {
@@ -370,6 +373,21 @@ export class Island extends EventEmitter {
 
     _hovered() {
         return this.actor.hover || this._bubble.actor.hover;
+    }
+
+    /**
+     * The cover's colour while music leads (its pill on top, or the Música tab
+     * open), so the island takes the album's colour like the player's buttons.
+     */
+    _tintColor() {
+        if (!this._settings.get_boolean('media-tint'))
+            return null;
+        const media = [...this._activities.values()].find(a => a.tab === 'media');
+        if (!media?.accent)
+            return null;
+        if (this._expanded)
+            return this._views.expanded.currentTab === 'media' ? media.accent : null;
+        return !this._toast && this._topActivity() === media ? media.accent : null;
     }
 
     _topActivity() {

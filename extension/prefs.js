@@ -273,6 +273,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         colorRow.add_suffix(color);
         motion.add(colorRow);
         motion.add(switchRow(settings, 'media-glow', 'Brilho com a cor da capa', 'A ilha ganha um halo na cor do álbum que está tocando'));
+        motion.add(switchRow(settings, 'media-tint', 'Ilha na cor da capa', 'Com música em destaque, o fundo da ilha fica num tom escuro da cor do álbum'));
         motion.add(spinRow(settings, 'island-opacity', 'Opacidade do fundo (%)', 60, 100, 1));
         look.add(motion);
 

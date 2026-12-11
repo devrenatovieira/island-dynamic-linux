@@ -127,6 +127,11 @@
       <default>true</default>
       <summary>Brilho colorido com a cor da capa do álbum</summary>
     </key>
+    <key name="media-tint" type="b">
+      <default>true</default>
+      <summary>Ilha na cor da capa do álbum</summary>
+      <description>Com música em destaque, o fundo da ilha ganha um tom escuro da cor da capa, como os botões do player</description>
+    </key>
     <key name="island-opacity" type="i">
       <range min="60" max="100"/>
       <default>100</default>
