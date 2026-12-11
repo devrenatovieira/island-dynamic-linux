@@ -8,7 +8,8 @@ import GLib from 'gi://GLib';
 import GnomeDesktop from 'gi://GnomeDesktop?version=4.0';
 import St from 'gi://St';
 
-import {SIGNATURE, label, makeIcon} from '../lib/utils.js';
+import {normalizeDisplayName} from '../lib/profile.js';
+import {label, makeIcon} from '../lib/utils.js';
 
 /** Clock text shared by the idle pill and the live activities. */
 export function clockText(settings, iface, {date = false} = {}) {
@@ -104,7 +105,7 @@ export class IdleView {
         this._clock.y_align = Clutter.ActorAlign.CENTER;
         this._status = new StatusIcons(island, this);
         this._rightDot = new St.Widget({style_class: 'dil-dot dil-dot-ai', y_align: Clutter.ActorAlign.CENTER});
-        this._signature = label(SIGNATURE, 'dil-signature', {ellipsize: false, xExpand: true});
+        this._signature = label('', 'dil-signature', {ellipsize: false, xExpand: true});
         this._signature.x_align = Clutter.ActorAlign.CENTER;
         this.actor.add_child(this._leftDot);
         this.actor.add_child(this._clock);
@@ -118,8 +119,18 @@ export class IdleView {
         this._interface.connectObject('changed::clock-format', () => this.sync(), this);
         island.settings.connectObject(
             'changed::show-seconds', () => this._syncSeconds(),
-            'changed::idle-content', () => this.sync(), this);
+            'changed::idle-content', () => this.sync(),
+            'changed::display-name', () => this._syncName(), this);
         this._syncSeconds();
+        this._syncName();
+    }
+
+    /** The user's name in the middle of the pill; hidden while empty. */
+    _syncName() {
+        const name = normalizeDisplayName(this._island.settings.get_string('display-name'));
+        this._signature.text = name;
+        this._signature.visible = name !== '';
+        this._island.relayout?.();
     }
 
     /** Services are created after the island: the extension calls this once they exist. */

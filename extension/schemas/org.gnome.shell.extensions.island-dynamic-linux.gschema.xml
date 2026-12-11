@@ -133,6 +133,16 @@
       <summary>Opacidade do fundo da ilha (%)</summary>
     </key>
 
+    <!-- Perfil -->
+    <key name="display-name" type="s">
+      <default>''</default>
+      <summary>Nome mostrado na ilha (vazio esconde)</summary>
+    </key>
+    <key name="onboarded" type="b">
+      <default>false</default>
+      <summary>Boas-vindas do app de personalização já concluídas</summary>
+    </key>
+
     <!-- Atividades -->
     <key name="enable-media" type="b"><default>true</default><summary>Música/MPRIS</summary></key>
     <key name="track-change-toast" type="b"><default>false</default><summary>Avisar quando a faixa muda</summary></key>

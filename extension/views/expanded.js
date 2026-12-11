@@ -6,7 +6,8 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import {SIGNATURE, label, makeIcon} from '../lib/utils.js';
+import {normalizeDisplayName} from '../lib/profile.js';
+import {label, makeIcon} from '../lib/utils.js';
 import {Sparkle, iconButton} from '../lib/widgets.js';
 import {pill} from '../tabs/common.js';
 import {HomeTab} from '../tabs/home.js';
@@ -83,9 +84,16 @@ export class ExpandedView {
         this.actor.add_child(header);
         this.actor.add_child(this._powerBar);
         this.actor.add_child(this._pageBox);
-        const signature = label(SIGNATURE, 'dil-signature dil-signature-footer', {ellipsize: false});
-        signature.x_align = Clutter.ActorAlign.END;
-        this.actor.add_child(signature);
+        this._signature = label('', 'dil-signature dil-signature-footer', {ellipsize: false});
+        this._signature.x_align = Clutter.ActorAlign.END;
+        this.actor.add_child(this._signature);
+        const syncName = () => {
+            const name = normalizeDisplayName(island.settings.get_string('display-name'));
+            this._signature.text = name;
+            this._signature.visible = name !== '';
+        };
+        syncName();
+        island.settings.connectObject('changed::display-name', syncName, this);
 
         this._buildTabBar();
         island.settings.connectObject('changed::tabs', () => this._buildTabBar(), this);
