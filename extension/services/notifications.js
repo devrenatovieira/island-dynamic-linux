@@ -25,6 +25,7 @@ export class NotificationsService extends EventEmitter {
         Main.messageTray.connectObject('source-added', (t, source) => this._bindSource(source), this);
         for (const source of Main.messageTray.getSources())
             this._bindSource(source);
+        this._importExisting();
 
         settings.connectObject(
             'changed::enable-notifications', () => this._syncBanners(),
@@ -50,7 +51,27 @@ export class NotificationsService extends EventEmitter {
             }, this);
     }
 
-    _onNotification(source, notification) {
+    /**
+     * The shell keeps notifications across extension restarts (screen lock,
+     * reload): put the ones already in the tray back into the history, oldest
+     * last, without popping them up again.
+     */
+    _importExisting() {
+        const existing = [];
+        for (const source of this._sources) {
+            for (const notification of source.notifications ?? [])
+                existing.push(this._makeItem(source, notification));
+        }
+        existing.sort((a, b) => b.time - a.time);
+        for (const dropped of existing.splice(MAX_ITEMS))
+            dropped.notification.disconnectObject(this);
+        this.items = existing;
+        this.unread = this.items.filter(i => !i.notification.acknowledged).length;
+        if (this.items.length)
+            this.emit('changed');
+    }
+
+    _makeItem(source, notification) {
         const item = {
             notification,
             source,
@@ -58,13 +79,18 @@ export class NotificationsService extends EventEmitter {
             body: (notification.body || '').replace(/\s*\n+\s*/g, ' '),
             app: source.title || '',
             gicon: notification.gicon || source.icon || null,
-            time: Date.now(),
+            time: notification.datetime ? notification.datetime.to_unix() * 1000 : Date.now(),
         };
         item.toastId = `notif-${++this._seq}`;
         notification.connectObject('destroy', () => {
             this._island.removeToast(item.toastId); // withdrawn by the app: take it off the island too
             this._removeItem(item);
         }, this);
+        return item;
+    }
+
+    _onNotification(source, notification) {
+        const item = this._makeItem(source, notification);
         this.items.unshift(item);
         if (this.items.length > MAX_ITEMS)
             this.items.length = MAX_ITEMS;
