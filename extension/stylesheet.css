@@ -182,8 +182,8 @@
 .dil-sliders { spacing: 4px; padding: 8px 12px; }
 .dil-slider-row { spacing: 8px; }
 .dil-slider-icon { color: rgba(255,255,255,0.85); padding: 0 7px; }
-.dil-actions { spacing: 10px; }
-.dil-action { background-color: rgba(255,255,255,0.08); padding: 8px 6px; border-radius: 14px; min-width: 58px; }
+.dil-actions { spacing: 6px; }
+.dil-action { background-color: rgba(255,255,255,0.08); padding: 8px 2px; border-radius: 14px; min-width: 62px; }
 .dil-action-content { spacing: 4px; }
 .dil-action-label { font-size: 10.5px; color: rgba(255,255,255,0.78); text-align: center; }
 .dil-sub-head { spacing: 6px; }

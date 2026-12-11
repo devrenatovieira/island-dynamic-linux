@@ -76,6 +76,13 @@ export class ControlsTab {
                     s.bluetooth.powered = !s.bluetooth.powered;
             },
             onMore: () => this._openSub('bt')});
+        // right under Wi-Fi and Bluetooth: where the sound goes and which mic listens
+        this._out = tile({icon: 'audio-speakers-symbolic', title: 'Saída de áudio',
+            onToggle: () => s.audio?.toggleMute(),
+            onMore: () => this._openSub('audio')});
+        this._mic = tile({icon: 'audio-input-microphone-symbolic', title: 'Microfone',
+            onToggle: () => s.audio?.toggleMicMute(),
+            onMore: () => this._openSub('mic')});
         this._dnd = tile({icon: 'notifications-disabled-symbolic', title: 'Não perturbe', onToggle: () => {
             s.system.dnd = !s.system.dnd;
         }});
@@ -86,7 +93,7 @@ export class ControlsTab {
             s.system.nightLight = !s.system.nightLight;
         }});
         this._profile = tile({icon: 'power-profile-balanced-symbolic', title: 'Energia', onToggle: () => s.power?.cycleProfile()});
-        [this._wifi, this._bt, this._dnd, this._dark, this._night, this._profile]
+        [this._wifi, this._bt, this._out, this._mic, this._dnd, this._dark, this._night, this._profile]
             .forEach((t, i) => gl.attach(t.actor, i % 2, Math.floor(i / 2), 1, 1));
         this._main.add_child(grid);
 
@@ -158,7 +165,7 @@ export class ControlsTab {
             this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('wifi'), accessibleName: 'Configurações de Wi-Fi'}));
         } else if (kind === 'bt') {
             this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('bluetooth'), accessibleName: 'Configurações de Bluetooth'}));
-        } else if (kind === 'audio') {
+        } else if (kind === 'audio' || kind === 'mic') {
             this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('sound'), accessibleName: 'Configurações de som'}));
         }
         this._sync();
@@ -202,6 +209,14 @@ export class ControlsTab {
         if (s.audio) {
             setSliderValue(this._vol, s.audio.volume);
             setButtonIcon(this._volIcon, s.audio.icon);
+            const out = s.audio.outputName;
+            this._out.set(Boolean(out) && !s.audio.muted, out ? `${s.audio.muted ? 'Mudo · ' : ''}${out}` : 'Nenhuma saída', s.audio.icon);
+            const mic = s.audio.inputName;
+            this._mic.set(s.audio.hasInput && !s.audio.micMuted, mic ? `${s.audio.micMuted ? 'Mudo · ' : ''}${mic}` : 'Nenhum microfone',
+                s.audio.hasInput && !s.audio.micMuted ? 'audio-input-microphone-symbolic' : 'microphone-disabled-symbolic');
+        } else {
+            this._out.set(false, 'Indisponível');
+            this._mic.set(false, 'Indisponível');
         }
         this._brightRow.visible = s.system.hasBrightness;
         if (s.system.hasBrightness)
@@ -270,6 +285,21 @@ export class ControlsTab {
                     styleClass: o.active ? 'active' : '',
                 }));
             }
+            if (!s.audio?.outputs.length)
+                this._list.add_child(emptyState('audio-speakers-symbolic', 'Nenhuma saída de áudio'));
+        } else if (this._subKind === 'mic') {
+            this._subTitle.text = 'Microfone';
+            for (const i of s.audio?.inputs ?? []) {
+                this._list.add_child(listRow({
+                    icon: i.icon.endsWith('-symbolic') ? i.icon : `${i.icon}-symbolic`,
+                    title: i.name,
+                    trailing: i.active ? check() : null,
+                    onClick: () => s.audio.setInput(i.source),
+                    styleClass: i.active ? 'active' : '',
+                }));
+            }
+            if (!s.audio?.inputs.length)
+                this._list.add_child(emptyState('audio-input-microphone-symbolic', 'Nenhum microfone'));
         }
         this._island.relayout();
     }
