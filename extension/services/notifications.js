@@ -116,6 +116,7 @@ export class NotificationsService extends EventEmitter {
             icon: item.gicon ?? 'preferences-system-notifications-symbolic',
             image,
             title: item.title,
+            source: 'notification',
             subtitle: item.body ? `${item.app && item.app !== item.title ? `${item.app} · ` : ''}${item.body}` : item.app,
             accent: critical ? '#ff453a' : undefined,
             duration: actions.length ? 9000 : notification.forFeedback ? 2500 : 5000,

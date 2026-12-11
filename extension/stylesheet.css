@@ -248,6 +248,8 @@
 .dil-toast-action-danger { background-color: rgba(255,69,58,0.22); color: #ff6961; }
 .dil-toast-action-danger:hover { background-color: rgba(255,69,58,0.34); }
 .dil-toast-choices { spacing: 4px; }
+.dil-toast-banner.dil-toast-preview { min-width: 380px; max-width: 460px; padding: 14px 18px 14px 14px; }
+.dil-toast-icon.dil-toast-icon-preview { width: 52px; height: 52px; border-radius: 26px; }
 .dil-choice { border-radius: 12px; padding: 7px 10px; background-color: rgba(255,255,255,0.07); color: #ffffff; }
 .dil-choice:hover { background-color: rgba(255,255,255,0.14); }
 .dil-choice-content { spacing: 10px; }

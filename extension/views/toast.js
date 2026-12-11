@@ -25,8 +25,19 @@ export class ToastView {
         this._text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'dil-toast-text'});
         this._title = label('', 'dil-toast-title');
         this._subtitle = label('', 'dil-toast-subtitle', {lines: 3});
+        // the body scrolls when a previewed notification is very long
+        const subBox = new St.BoxLayout({vertical: true, x_expand: true});
+        subBox.add_child(this._subtitle);
+        this._subScroll = new St.ScrollView({
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            overlay_scrollbars: true,
+            x_expand: true,
+        });
+        this._subScroll.set_child(subBox);
+        this._preview = false;
         this._text.add_child(this._title);
-        this._text.add_child(this._subtitle);
+        this._text.add_child(this._subScroll);
 
         this._bar = new LevelBar({width: 150, height: 6});
         this._value = label('', 'dil-toast-value', {ellipsize: false});
@@ -96,6 +107,7 @@ export class ToastView {
         this._title.visible = Boolean(t.title) && !(osd && hasLevel);
         this._subtitle.text = t.subtitle ?? '';
         this._subtitle.visible = Boolean(t.subtitle) && !osd;
+        this._subScroll.visible = this._subtitle.visible;
         this._text.visible = this._title.visible || this._subtitle.visible;
 
         this._bar.visible = hasLevel;
@@ -115,6 +127,34 @@ export class ToastView {
 
         this._buildChoices(t, accent);
         this._buildActions(t, accent);
+        this._applyPreview();
+    }
+
+    /** Full preview of a notification: whole title and body, bigger picture. */
+    setPreview(on) {
+        this._preview = Boolean(on);
+        this._applyPreview();
+    }
+
+    _applyPreview() {
+        const on = this._preview && Boolean(this._toast) && this._toast.kind !== 'osd';
+        if (on)
+            this.actor.add_style_class_name('dil-toast-preview');
+        else
+            this.actor.remove_style_class_name('dil-toast-preview');
+        const title = this._title.clutter_text;
+        title.line_wrap = on;
+        title.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        title.ellipsize = on ? Pango.EllipsizeMode.NONE : Pango.EllipsizeMode.END;
+        this._subtitle.clutter_text.ellipsize = on ? Pango.EllipsizeMode.NONE : Pango.EllipsizeMode.END;
+        this._subScroll.vscrollbar_policy = on ? St.PolicyType.AUTOMATIC : St.PolicyType.NEVER;
+        this._subScroll.set_style(on ? 'max-height: 260px;' : '');
+        if (on)
+            this._iconBin.add_style_class_name('dil-toast-icon-preview');
+        else
+            this._iconBin.remove_style_class_name('dil-toast-icon-preview');
+        if (!this._toast?.image && this._toast?.kind !== 'osd')
+            this._icon.icon_size = on ? 30 : 22;
     }
 
     /** A vertical list of options (single or multiple selection). */

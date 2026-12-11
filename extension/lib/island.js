@@ -12,6 +12,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {hoverPolicy} from './hover.js';
 import {MOTION, SpringSystem} from './spring.js';
 import {rgba} from './utils.js';
 import {IdleView} from '../views/idle.js';
@@ -38,6 +39,7 @@ export class Island extends EventEmitter {
         this._modalGrab = null;
         this._hoverTimer = 0;
         this._leaveTimer = 0;
+        this._previewing = false;
         this._view = null;
         this._fading = new Set();
         this._lastStyle = '';
@@ -518,7 +520,8 @@ export class Island extends EventEmitter {
         if (this._toast && t.id && this._toast.id === t.id) {
             Object.assign(this._toast, t);
             this._views.toast.setToast(this._toast);
-            this._armToastTimer();
+            if (!this._previewing)
+                this._armToastTimer();
             this.relayout();
             return true;
         }
@@ -535,6 +538,7 @@ export class Island extends EventEmitter {
     }
 
     _showToast(t) {
+        this._clearPreview();
         this._toast = t;
         this._armToastTimer();
         this._update();
@@ -562,6 +566,7 @@ export class Island extends EventEmitter {
             GLib.source_remove(this._toastTimer);
             this._toastTimer = 0;
         }
+        this._clearPreview();
         this._toast = null;
         const next = this._toastQueue.shift();
         if (next && !this._expanded)
@@ -592,6 +597,7 @@ export class Island extends EventEmitter {
         if (this._destroyed)
             return;
         this._cancelTimers();
+        this._clearPreview();
         if (this._toast) {
             if (this._toastTimer)
                 GLib.source_remove(this._toastTimer);
@@ -787,6 +793,10 @@ export class Island extends EventEmitter {
         if (!this._expanded)
             this.relayout();
         this._cancelTimers();
+        if (!this._expanded && (this._previewing || hoverPolicy(this._toast).preview)) {
+            this._onToastHover(hovered);
+            return;
+        }
         if (hovered && !this._expanded && this._settings.get_boolean('expand-on-hover')) {
             this._hoverTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._settings.get_int('hover-delay'), () => {
                 this._hoverTimer = 0;
@@ -804,6 +814,48 @@ export class Island extends EventEmitter {
         } else if (!hovered && this._expanded && !this._modalGrab) {
             this._scheduleLeaveCollapse();
         }
+    }
+
+    /**
+     * Notifications preview instead of opening the island: after hover-delay
+     * the toast shows everything; leaving closes the preview and dismisses it
+     * (a critical one stays). Brushing past before the delay changes nothing.
+     */
+    _onToastHover(hovered) {
+        if (hovered && !this._previewing) {
+            this._hoverTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._settings.get_int('hover-delay'), () => {
+                this._hoverTimer = 0;
+                if (this._hovered() && !this._expanded && hoverPolicy(this._toast).preview && !this._drag?.active)
+                    this._startPreview();
+                return GLib.SOURCE_REMOVE;
+            });
+        } else if (!hovered && this._previewing) {
+            const {dismissOnLeave} = hoverPolicy(this._toast);
+            this._clearPreview();
+            if (dismissOnLeave) {
+                this.dismissToast();
+            } else {
+                if (this._toast)
+                    this._armToastTimer();
+                this.relayout();
+            }
+        }
+    }
+
+    _startPreview() {
+        this._previewing = true;
+        if (this._toastTimer)
+            GLib.source_remove(this._toastTimer);
+        this._toastTimer = 0;
+        this._views.toast.setPreview(true);
+        this.relayout();
+    }
+
+    _clearPreview() {
+        if (!this._previewing)
+            return;
+        this._previewing = false;
+        this._views.toast.setPreview(false);
     }
 
     _scheduleLeaveCollapse() {
