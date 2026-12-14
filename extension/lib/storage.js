@@ -25,6 +25,25 @@ export function parseMounts(text) {
     return out;
 }
 
+const GiB = 1024 ** 3;
+
+/**
+ * How worried to be about a disk: 0 fine, 1 low, 2 almost full. The absolute
+ * 2 GiB floor only counts once the disk is also under 10% free, so a small
+ * partition (a 1 GB EFI) is not "almost full" just for being small.
+ * @param {number} size bytes
+ * @param {number} free bytes
+ * @returns {0|1|2}
+ */
+export function diskAlertLevel(size, free) {
+    if (size <= 0)
+        return 0;
+    const pct = free / size;
+    if (pct < 0.03 || (pct < 0.1 && free < 2 * GiB))
+        return 2;
+    return pct < 0.1 && free < 15 * GiB ? 1 : 0;
+}
+
 /** A friendly name for a mount point. */
 export function diskLabel(mount) {
     if (mount === '/')

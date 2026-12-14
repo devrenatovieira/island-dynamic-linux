@@ -1,5 +1,5 @@
 import {assertEq} from './assert.js';
-import {diskLabel, formatSize, parseMounts} from '../../extension/lib/storage.js';
+import {diskAlertLevel, diskLabel, formatSize, parseMounts} from '../../extension/lib/storage.js';
 
 const MOUNTS = [
     '/dev/nvme0n1p2 / ext4 rw,relatime 0 0',
@@ -29,5 +29,24 @@ export const tests = {
         assertEq(formatSize(120.4 * 1024 ** 3), '120 GB');
         assertEq(formatSize(5.5 * 1024 ** 3), '5,5 GB');
         assertEq(formatSize(1.84 * 1024 ** 4), '1,8 TB');
+    },
+    'alerta de disco: partição pequena e vazia (EFI de 1 GB) não avisa': () => {
+        const GiB = 1024 ** 3;
+        assertEq(diskAlertLevel(1.04 * GiB, 1.03 * GiB), 0);
+        assertEq(diskAlertLevel(0.5 * GiB, 0.45 * GiB), 0);
+    },
+    'alerta de disco: partição pequena de fato cheia avisa': () => {
+        const GiB = 1024 ** 3;
+        assertEq(diskAlertLevel(1 * GiB, 0.05 * GiB), 2);
+        assertEq(diskAlertLevel(1 * GiB, 0.02 * GiB), 2);
+    },
+    'alerta de disco: discos grandes mantêm os limites': () => {
+        const GiB = 1024 ** 3;
+        assertEq(diskAlertLevel(476 * GiB, 325 * GiB), 0);
+        assertEq(diskAlertLevel(100 * GiB, 8 * GiB), 1);
+        assertEq(diskAlertLevel(476 * GiB, 12 * GiB), 2);
+        assertEq(diskAlertLevel(476 * GiB, 1.5 * GiB), 2);
+        assertEq(diskAlertLevel(4096 * GiB, 100 * GiB), 2);
+        assertEq(diskAlertLevel(0, 0), 0);
     },
 };

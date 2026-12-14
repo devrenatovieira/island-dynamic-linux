@@ -12,6 +12,7 @@ import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
 import {_, fmt, ngettext} from '../lib/i18n.js';
+import {diskAlertLevel} from '../lib/storage.js';
 import {launchDesktop, readText, spawnCapture} from '../lib/utils.js';
 
 const POLL_S = 30;
@@ -286,8 +287,7 @@ export class SentinelService {
                 this._clear('mem');
 
             for (const d of disks) {
-                const level = d.free < 2 * GiB || d.pct < 0.03 ? 2
-                    : d.pct < 0.1 && d.free < 15 * GiB ? 1 : 0;
+                const level = diskAlertLevel(d.size, d.free);
                 const key = `disk:${d.mount}`;
                 if (level)
                     this._alertDisk(d, level, key);
