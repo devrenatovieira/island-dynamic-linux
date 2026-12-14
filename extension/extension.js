@@ -14,6 +14,7 @@ import {AiService} from './services/ai.js';
 import {PromptService} from './services/prompts.js';
 import {SentinelService} from './services/sentinel.js';
 import {AudioService} from './services/audio.js';
+import {ClipboardService} from './services/clipboard.js';
 import {BluetoothService} from './services/bluetooth.js';
 import {MediaService} from './services/media.js';
 import {NetworkService} from './services/network.js';
@@ -23,6 +24,9 @@ import {PowerService} from './services/power.js';
 import {RecordingService} from './services/recording.js';
 import {SystemService} from './services/system.js';
 import {TimerService} from './services/timer.js';
+import {PrivacyService} from './services/privacy.js';
+import {MeetingsService} from './services/meetings.js';
+import {ProgressService} from './services/progress.js';
 
 export default class DynamicIslandExtension extends Extension {
     enable() {
@@ -48,9 +52,13 @@ export default class DynamicIslandExtension extends Extension {
         make('network', () => new NetworkService(this._island, this._settings));
         make('timer', () => new TimerService(this._island, this._settings));
         make('recording', () => new RecordingService(this._island, this._settings));
+        make('privacy', () => new PrivacyService(this._island, this._settings));
+        make('meetings', () => new MeetingsService(this._island, this._settings));
+        make('progress', () => new ProgressService(this._island, this._settings));
         make('ai', () => new AiService(this._island, this._settings, this.path));
         make('prompts', () => new PromptService(this._island, this._settings));
         make('sentinel', () => new SentinelService(this._island, this._settings));
+        make('clipboard', () => new ClipboardService(this._island, this._settings));
         make('panel', () => new PanelTakeover(this._island, this._settings));
 
         s.notifications?.connectObject('changed', () => this._island.refreshIndicators(), this);
@@ -85,11 +93,14 @@ export default class DynamicIslandExtension extends Extension {
             () => this._island.toggle('apps'));
         Main.wm.addKeybinding('assistant-shortcut', this._settings, Meta.KeyBindingFlags.NONE, modes,
             () => this._services.sentinel?.checkup().catch(e => console.warn(`[ilha] check-up: ${e.message}`)));
+        Main.wm.addKeybinding('clipboard-shortcut', this._settings, Meta.KeyBindingFlags.NONE, modes,
+            () => this._services.clipboard?.open());
     }
 
     _removeKeybindings() {
         Main.wm.removeKeybinding('toggle-shortcut');
         Main.wm.removeKeybinding('apps-shortcut');
         Main.wm.removeKeybinding('assistant-shortcut');
+        Main.wm.removeKeybinding('clipboard-shortcut');
     }
 }

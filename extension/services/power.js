@@ -6,6 +6,7 @@ import GLib from 'gi://GLib';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {_, fmt} from '../lib/i18n.js';
 import '../lib/utils.js'; // promisified D-Bus helpers
 
 const GREEN = '#30d158';
@@ -17,7 +18,7 @@ const CHARGING = 1, DISCHARGING = 2, FULL = 4, PENDING_CHARGE = 5;
 const PLUGGED = [CHARGING, FULL, PENDING_CHARGE];
 
 const PROFILES = ['power-saver', 'balanced', 'performance'];
-export const PROFILE_LABEL = {'power-saver': 'Economia', 'balanced': 'Equilibrado', 'performance': 'Desempenho'};
+export const PROFILE_LABEL = {'power-saver': _('Economia'), 'balanced': _('Equilibrado'), 'performance': _('Desempenho')};
 export const PROFILE_ICON = {
     'power-saver': 'power-profile-power-saver-symbolic',
     'balanced': 'power-profile-balanced-symbolic',
@@ -91,7 +92,7 @@ export class PowerService extends EventEmitter {
         const h = Math.floor(secs / 3600);
         const m = Math.round((secs % 3600) / 60);
         const t = h ? `${h} h ${m} min` : `${m} min`;
-        return this.charging ? `${t} até carregar` : `${t} restantes`;
+        return fmt(this.charging ? _('{time} até carregar') : _('{time} restantes'), {time: t});
     }
 
     get profile() {
@@ -131,12 +132,12 @@ export class PowerService extends EventEmitter {
         }
         const plugged = PLUGGED.includes(state);
         if (state === FULL && prev === CHARGING) {
-            this._toast('Carga completa', `${pct}%`, GREEN, pct);
+            this._toast(_('Carga completa'), `${pct}%`, GREEN, pct);
         } else if (plugged !== PLUGGED.includes(prev)) {
             if (plugged)
-                this._toast('Carregando', this.timeText || `${pct}%`, GREEN, pct);
+                this._toast(_('Carregando'), this.timeText || `${pct}%`, GREEN, pct);
             else
-                this._toast('Na bateria', this.timeText || `${pct}%`, pct <= 20 ? RED : '#ffffff', pct);
+                this._toast(_('Na bateria'), this.timeText || `${pct}%`, pct <= 20 ? RED : '#ffffff', pct);
         }
     }
 
@@ -150,7 +151,7 @@ export class PowerService extends EventEmitter {
                     if (l >= limit)
                         this._warned.add(l);
                 }
-                this._toast('Bateria fraca', this.timeText || `${pct}% restante`, limit <= 10 ? RED : AMBER, pct, 7000);
+                this._toast(_('Bateria fraca'), this.timeText || fmt(_('{pct}% restante'), {pct}), limit <= 10 ? RED : AMBER, pct, 7000);
                 break;
             }
         }

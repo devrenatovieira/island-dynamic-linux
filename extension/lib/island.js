@@ -13,9 +13,11 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {hoverPolicy} from './hover.js';
+import {_} from './i18n.js';
 import {MOTION, SpringSystem} from './spring.js';
+import {SwipeTracker} from './swipe.js';
+import {islandDecor, normalizeTheme, THEMES} from './theme.js';
 import {islandTint} from './tint.js';
-import {rgba} from './utils.js';
 import {IdleView} from '../views/idle.js';
 import {LiveView, Bubble} from '../views/live.js';
 import {ToastView} from '../views/toast.js';
@@ -54,7 +56,7 @@ export class Island extends EventEmitter {
             reactive: true,
             track_hover: true,
             can_focus: true,
-            accessible_name: 'Ilha dinâmica',
+            accessible_name: _('Ilha dinâmica'),
         });
         this.actor.set_pivot_point(0.5, 0.5);
         this._bg = new St.Widget({style_class: 'dil-island-bg'});
@@ -81,6 +83,7 @@ export class Island extends EventEmitter {
         this._springs = new SpringSystem(this.actor, {w: 120, h: IDLE_HEIGHT, glow: 0, bx: 0, bo: 0},
             v => this._applyFrame(v));
         this._applyMotion();
+        this._applyTheme({redraw: false});
 
         this._addChrome();
         this._mascot = new Mascot(this, settings);
@@ -104,8 +107,12 @@ export class Island extends EventEmitter {
             'changed::accent-color', () => this._forceStyle(),
             'changed::media-tint', () => this._forceStyle(),
             'changed::show-in-fullscreen', () => this._syncVisibility(),
+            'changed::theme', () => this._applyTheme(),
+            'changed::motion-follow-system', () => this._applyMotion(),
             this);
         global.display.connectObject('in-fullscreen-changed', () => this._syncVisibility(), this);
+        // system "reduce animation": springs settle at once, no bounce
+        St.Settings.get().connectObject('notify::enable-animations', () => this._applyMotion(), this);
 
         // first layout once styles are resolved
         this._startupId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
@@ -223,6 +230,11 @@ export class Island extends EventEmitter {
         return this._settings;
     }
 
+    /** ms the live pill's scrolling text needs for one full lap (0 if it fits). */
+    get liveTextLapMs() {
+        return this._views?.live?._center?.lapMs ?? 0;
+    }
+
     get expanded() {
         return this._expanded;
     }
@@ -230,6 +242,37 @@ export class Island extends EventEmitter {
     _applyMotion() {
         const motion = MOTION[this._settings.get_string('motion')] ?? MOTION.normal;
         this._springs.configure(motion);
+        this._springs.followSystem = this._settings.get_boolean('motion-follow-system');
+        if (this._springs.followSystem && !St.Settings.get().enable_animations)
+            this._springs.settle();
+    }
+
+    /** Theme = a style class plus what islandDecor() adds to the inline style; glass blurs behind. */
+    _applyTheme({redraw = true} = {}) {
+        const theme = normalizeTheme(this._settings.get_string('theme'));
+        for (const t of THEMES)
+            this.actor.remove_style_class_name(`dil-theme-${t}`);
+        this.actor.add_style_class_name(`dil-theme-${theme}`);
+        this._theme = theme;
+        if (theme === 'glass' && !this._blur) {
+            try {
+                // Shell.BlurEffect exists on 46 and 50; guard anyway
+                const effect = new Shell.BlurEffect({mode: Shell.BlurMode.BACKGROUND});
+                if ('radius' in effect)
+                    effect.radius = 24;
+                effect.brightness = 0.85;
+                this._blur = new St.Widget({style_class: 'dil-island-blur'});
+                this._blur.add_effect(effect);
+                this.actor.insert_child_below(this._blur, this._bg);
+            } catch {
+                this._blur = null; // translucency alone
+            }
+        } else if (theme !== 'glass' && this._blur) {
+            this._blur.destroy();
+            this._blur = null;
+        }
+        if (redraw)
+            this._forceStyle();
     }
 
     _topY() {
@@ -285,13 +328,14 @@ export class Island extends EventEmitter {
         const r = Math.round(Math.min(H / 2, MAX_RADIUS));
         const topEdge = this._settings.get_string('position') === 'top-edge';
         const radius = topEdge ? `0 0 ${r}px ${r}px` : `${r}px`;
-        const alpha = this._settings.get_int('island-opacity') / 100;
-        const g = Math.max(0, Math.min(1, glow));
-        const glowColor = this._glowColor ?? this.accent;
-        const shadow = g > 0.02
-            ? `box-shadow: 0 2px ${Math.round(10 + 14 * g)}px ${Math.round(2 * g)}px ${rgba(glowColor, (0.55 * g).toFixed(3))};`
-            : 'box-shadow: 0 4px 16px rgba(0,0,0,0.35);';
-        const style = `border-radius: ${radius}; background-color: ${islandTint(this._tintColor(), alpha)}; ${shadow}`;
+        const decor = islandDecor(this._theme, {glow, glowColor: this._glowColor ?? this.accent, accent: this.accent});
+        const alpha = Math.round(this._settings.get_int('island-opacity') * decor.alphaScale * 10) / 1000;
+        const style = `border-radius: ${radius}; background-color: ${islandTint(this._tintColor(), alpha)}; ${decor.css}`;
+        if (this._blur) {
+            // the blur is square: keep it inside the rounded shape (the straight middle)
+            this._blur.set_position(r, 0);
+            this._blur.set_size(Math.max(0, W - 2 * r), H);
+        }
         if (style !== this._lastStyle) {
             this._lastStyle = style;
             this._bg.set_style(style);
@@ -509,6 +553,11 @@ export class Island extends EventEmitter {
             this._update();
     }
 
+    /** True while a toast with this id is on screen or waiting in the queue. */
+    hasToast(id) {
+        return this._toast?.id === id || this._toastQueue.some(t => t.id === id);
+    }
+
     hasActivity(id) {
         return this._activities.has(id);
     }
@@ -540,6 +589,8 @@ export class Island extends EventEmitter {
             this._views.toast.setToast(this._toast);
             if (!this._previewing)
                 this._armToastTimer();
+            if (!this._forceTimer)
+                this._armForceTimer(); // a limit added by the update; an existing deadline is kept
             this.relayout();
             return true;
         }
@@ -550,7 +601,12 @@ export class Island extends EventEmitter {
             this._showToast(t);
         } else {
             this._toastQueue = this._toastQueue.filter(q => !t.id || q.id !== t.id);
-            this._toastQueue.push(t);
+            // questions wait ahead of plain notices: answer one, the next appears
+            const at = t.sticky ? this._toastQueue.findIndex(q => !q.sticky) : -1;
+            if (at >= 0)
+                this._toastQueue.splice(at, 0, t);
+            else
+                this._toastQueue.push(t);
         }
         return true;
     }
@@ -559,7 +615,24 @@ export class Island extends EventEmitter {
         this._clearPreview();
         this._toast = t;
         this._armToastTimer();
+        this._armForceTimer();
         this._update();
+    }
+
+    /** t.forceAfter (ms): gone by then no matter what (hover, preview, sticky). */
+    _armForceTimer() {
+        if (this._forceTimer)
+            GLib.source_remove(this._forceTimer);
+        this._forceTimer = 0;
+        const t = this._toast;
+        if (!t?.forceAfter)
+            return;
+        this._forceTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, t.forceAfter, () => {
+            this._forceTimer = 0;
+            if (this._toast === t)
+                this._nextToast();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _armToastTimer() {
@@ -584,6 +657,10 @@ export class Island extends EventEmitter {
             GLib.source_remove(this._toastTimer);
             this._toastTimer = 0;
         }
+        if (this._forceTimer) {
+            GLib.source_remove(this._forceTimer);
+            this._forceTimer = 0;
+        }
         this._clearPreview();
         this._toast = null;
         const next = this._toastQueue.shift();
@@ -600,6 +677,14 @@ export class Island extends EventEmitter {
             return;
         }
         this._nextToast();
+    }
+
+    /** `t` changed in place (e.g. its queue position): redraw it if it is on screen. */
+    refreshToast(t) {
+        if (t !== this._toast || this._destroyed)
+            return;
+        this._views.toast.setToast(t);
+        this.relayout();
     }
 
     /** Drop a toast by id, e.g. a question already answered elsewhere. */
@@ -688,7 +773,9 @@ export class Island extends EventEmitter {
         }
         this._modalGrab = grab;
         try {
-            this.actor.grab_key_focus();
+            // a click into a text field (the quick note) keeps its focus
+            if (!this._editableFocused())
+                this.actor.grab_key_focus();
             // with a grab, propagation starts at the grab actor, not the stage
             this._capturedId = this.actor.connect('captured-event', (actor, event) => this._onCapturedEvent(event));
         } catch (e) {
@@ -741,9 +828,26 @@ export class Island extends EventEmitter {
             this.collapse();
             return Clutter.EVENT_STOP;
         }
+        // typing in a text field: digits, arrows and Tab belong to the text
+        if (this._editableFocused())
+            return Clutter.EVENT_PROPAGATE;
         if (!this._expanded)
             return Clutter.EVENT_PROPAGATE;
         return this._views.expanded.handleKey(event) ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+    }
+
+    /** True while an editable text inside the island has the keyboard. */
+    _editableFocused() {
+        const focus = global.stage.key_focus;
+        return focus instanceof Clutter.Text && focus.editable && this.actor.contains(focus);
+    }
+
+    /** Pin an island opened by hover, e.g. when its text field takes the keyboard. */
+    pinOpen() {
+        if (!this._expanded || this._modalGrab || this._destroyed)
+            return;
+        this._cancelTimers();
+        this._pushModal();
     }
 
     /** Keep the island open during an interaction (e.g. a slider drag). */
@@ -1020,7 +1124,20 @@ export class Island extends EventEmitter {
         else if (dir === Clutter.ScrollDirection.DOWN)
             delta = -1;
         else if (dir === Clutter.ScrollDirection.SMOOTH) {
-            const [, dy] = event.get_scroll_delta();
+            const [dx, dy] = event.get_scroll_delta();
+            if (this._settings.get_boolean('touchpad-swipe-tracks')) {
+                // two fingers sideways: one swipe changes one track
+                this._swipe ??= new SwipeTracker();
+                const finished = (event.get_scroll_finish_flags?.() ?? 0) !== 0;
+                const {horizontal, action} = this._swipe.feed(dx, dy, event.get_time(), finished);
+                if (horizontal) {
+                    if (action === 'next')
+                        this.services.media?.active?.next();
+                    else if (action === 'previous')
+                        this.services.media?.active?.previous();
+                    return Clutter.EVENT_STOP;
+                }
+            }
             this._smoothAcc = (this._smoothAcc ?? 0) - dy;
             if (Math.abs(this._smoothAcc) >= 1) {
                 delta = Math.sign(this._smoothAcc);
@@ -1045,12 +1162,15 @@ export class Island extends EventEmitter {
         this._popModal();
         if (this._toastTimer)
             GLib.source_remove(this._toastTimer);
+        if (this._forceTimer)
+            GLib.source_remove(this._forceTimer);
         if (this._startupId)
             GLib.source_remove(this._startupId);
         this._settings.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         Main.panel.disconnectObject(this);
         global.display.disconnectObject(this);
+        St.Settings.get().disconnectObject(this);
         this._springs.destroy();
         for (const view of Object.values(this._views))
             view.destroy?.();

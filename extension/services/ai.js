@@ -17,8 +17,12 @@ import St from 'gi://St';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {pickAgent, ROTATE_SEC, rotationOrder} from '../lib/agentrotation.js';
 import {usageBadge} from '../lib/countdown.js';
-import {focusProcessWindow, label, listDir, readText, readTextSync, spawnCapture} from '../lib/utils.js';
+import {finishSubtitle, gitDiffCommand, parseShortstat, TERMINALS, terminalArgv} from '../lib/gitstat.js';
+import {alertText, usageAlerts} from '../lib/usagealerts.js';
+import {_, fmt, ngettext} from '../lib/i18n.js';
+import {focusProcessWindow, label, listDir, readText, readTextSync, spawnCapture, spawnDetached} from '../lib/utils.js';
 import {PulseDot, Sparkle, Spinner} from '../lib/widgets.js';
 
 export const TOOLS = {
@@ -32,7 +36,7 @@ export const TOOLS = {
     copilot: {name: 'Copilot', color: '#a371f7'},
     goose: {name: 'Goose', color: '#c7c7cc'},
     qwen: {name: 'Qwen', color: '#7b6cff'},
-    other: {name: 'IA', color: '#bf5af2'},
+    other: {name: _('IA'), color: '#bf5af2'},
 };
 
 // executable / script names -> tool id
@@ -92,6 +96,9 @@ export class AiService extends EventEmitter {
         this._procAt = 0;
         this._signature = '';
         this._first = true;
+        this._alertState = null; // plan-limit thresholds already announced
+        this._shownKey = null; // agent on the pill while several work
+        this._rotateId = 0;
 
         GLib.mkdir_with_parents(AGENT_DIR, 0o700);
         this._watch(CLAUDE_SESSIONS);
@@ -110,6 +117,7 @@ export class AiService extends EventEmitter {
             'changed::enable-ai', () => this._refresh(),
             'changed::ai-usage-interval', () => this._scheduleUsage(5),
             'changed::ai-usage-countdown', () => this._syncActivity(this._lastEnabled),
+            'changed::ai-rotate-agents', () => this._syncActivity(this._lastEnabled),
             this);
     }
 
@@ -224,6 +232,7 @@ export class AiService extends EventEmitter {
                     tool: 'claude',
                     title: d.name || basename(d.cwd) || 'Claude Code',
                     project: basename(d.cwd),
+                    cwd: typeof d.cwd === 'string' ? d.cwd : '',
                     state: normalizeState(d.status),
                     rawState: d.status,
                     since: d.statusUpdatedAt ?? d.updatedAt ?? d.startedAt ?? Date.now(),
@@ -258,6 +267,7 @@ export class AiService extends EventEmitter {
                     toolName: d.tool && !TOOLS[d.tool] ? d.tool : null,
                     title: d.title || basename(d.cwd) || TOOLS[tool].name,
                     project: basename(d.cwd),
+                    cwd: typeof d.cwd === 'string' ? d.cwd : '',
                     state: normalizeState(d.state),
                     rawState: d.state,
                     detail: d.message ?? '',
@@ -327,8 +337,9 @@ export class AiService extends EventEmitter {
         this._procCache = roots.map(f => ({
             key: `proc:${f.tool}:${f.pid}`,
             tool: f.tool,
-            title: f.tool === 'ollama' ? (f.isRunner ? 'Modelo carregado' : 'Servidor local') : basename(f.cwd) || TOOLS[f.tool].name,
+            title: f.tool === 'ollama' ? (f.isRunner ? _('Modelo carregado') : _('Servidor local')) : basename(f.cwd) || TOOLS[f.tool].name,
             project: basename(f.cwd),
+            cwd: f.cwd,
             state: f.tool === 'ollama' ? (f.isRunner ? 'busy' : 'idle') : 'idle',
             since: now,
             pid: f.pid,
@@ -372,7 +383,7 @@ export class AiService extends EventEmitter {
             if (s.state === 'waiting')
                 this._toastWaiting(s);
             else if (prev.state === 'busy' && s.state === 'idle' && Date.now() - prev.since > 4000 && !s.passive)
-                this._toastDone(s, Date.now() - prev.since);
+                this._toastDone(s, Date.now() - prev.since).catch(e => console.warn(`[ilha] IA: ${e.message}`));
         }
         this._prev = next;
         this._first = false;
@@ -396,22 +407,51 @@ export class AiService extends EventEmitter {
         return false;
     }
 
-    _toastDone(s, ms) {
+    async _toastDone(s, ms) {
         if (!this._settings.get_boolean('ai-finish-toast') || this._isFocused(s))
             return;
         const mins = Math.round(ms / 60000);
+        const stat = await this._diffStat(s.cwd);
+        if (this._cancellable.is_cancelled())
+            return;
         this._island.toast({
             id: `ai-${s.key}`,
             kind: 'banner',
             icon: 'object-select-symbolic',
-            title: `${TOOLS[s.tool].name} concluiu`,
+            title: fmt(_('{agent} concluiu'), {agent: TOOLS[s.tool].name}),
             mood: 'happy',
-            subtitle: `${s.title}${mins >= 1 ? ` · ${mins} min` : ''}`,
+            subtitle: finishSubtitle(stat, s.title, mins),
             accent: TOOLS[s.tool].color,
-            duration: 6000,
+            duration: stat ? 8000 : 6000,
+            actions: stat ? [{label: _('Ver diff'), onClick: () => this._openDiff(s.cwd)}] : undefined,
             onActivate: () => this.focus(s),
             tab: 'ai',
         });
+    }
+
+    /** `git diff --shortstat` of the session's folder, or null (not a repo, clean, no git, off). */
+    async _diffStat(cwd) {
+        if (!cwd || !this._settings.get_boolean('ai-finish-diff') || !GLib.path_is_absolute(cwd))
+            return null;
+        const git = GLib.find_program_in_path('git');
+        if (!git)
+            return null;
+        try {
+            // C locale for stable wording; no optional locks so the agent's own git never waits on us
+            const out = await spawnCapture(['env', 'LC_ALL=C', git, '--no-optional-locks', '-C', cwd, 'diff', '--shortstat'],
+                {timeoutSec: 5, cancellable: this._cancellable});
+            return parseShortstat(out);
+        } catch {
+            return null;
+        }
+    }
+
+    /** Open a terminal on `git diff` in `cwd`: the system default terminal, else GNOME's. */
+    _openDiff(cwd) {
+        this._island.collapse();
+        const term = TERMINALS.find(t => GLib.find_program_in_path(t));
+        if (!term || !spawnDetached(terminalArgv(term, gitDiffCommand(cwd))))
+            this._island.toast({kind: 'banner', icon: 'dialog-warning-symbolic', title: _('Nenhum terminal encontrado'), subtitle: _('Instale gnome-terminal, kgx ou ptyxis'), duration: 3000});
     }
 
     _toastWaiting(s) {
@@ -425,7 +465,7 @@ export class AiService extends EventEmitter {
             id: `ai-${s.key}`,
             kind: 'banner',
             icon: 'dialog-question-symbolic',
-            title: `${TOOLS[s.tool].name} precisa de você`,
+            title: fmt(_('{agent} precisa de você'), {agent: TOOLS[s.tool].name}),
             subtitle: s.detail || s.title,
             accent: '#ff9f0a',
             duration: 9000,
@@ -445,27 +485,40 @@ export class AiService extends EventEmitter {
         return this.usage?.limits?.[tool]?.windows?.find(x => x.id === 'five_hour')?.resets_at ?? null;
     }
 
-    _syncActivity(enabled) {
+    _syncActivity(enabled, {advance = false} = {}) {
         this._lastEnabled = enabled;
-        const busy = this.sessions.filter(s => s.state === 'busy' && !s.passive);
-        const waiting = this.sessions.filter(s => s.state === 'waiting');
-        const leadTool = (waiting[0] ?? busy[0])?.tool;
+        const order = rotationOrder(this.sessions);
+        const waiting = order.filter(s => s.state === 'waiting');
+        const total = order.length;
+        // several agents: one at a time on the pill, moving on every few seconds
+        const rotate = total > 1 && this._settings.get_boolean('ai-rotate-agents');
+        const idx = pickAgent(order, this._shownKey, advance && rotate);
+        const lead = rotate ? order[idx] : order[0];
+        if (!rotate || lead.key !== this._shownKey)
+            this._shownSince = Date.now();
+        this._shownKey = rotate ? lead.key : null;
+        this._syncRotation(enabled && rotate);
+        const leadTool = lead?.tool;
         const five = leadTool ? this.fiveHourPercent(leadTool) : null;
         const resetsAt = leadTool ? this.fiveHourReset(leadTool) : null;
-        const sig = `${enabled}|${busy.map(s => s.key + s.title).join(',')}|${waiting.map(s => s.key).join(',')}|${five}|${resetsAt}|${this._island.settings.get_boolean('ai-usage-countdown')}`;
+        const sig = `${enabled}|${rotate ? lead.key : ''}|${order.map(s => s.key + s.state + s.title).join(',')}|${five}|${resetsAt}|${this._island.settings.get_boolean('ai-usage-countdown')}`;
         if (sig === this._signature)
             return;
         this._signature = sig;
-        if (!enabled || (!busy.length && !waiting.length)) {
+        if (!enabled || !total) {
             this._island.removeActivity('ai');
             return;
         }
-        const lead = waiting[0] ?? busy[0];
         const color = TOOLS[lead.tool].color;
-        const total = busy.length + waiting.length;
-        const center = waiting.length
-            ? `${waiting.length > 1 ? `${waiting.length} aguardando` : 'Aguardando você'}`
-            : total > 1 ? `${total} agentes` : (lead.title ?? '').trim();
+        let center;
+        if (rotate)
+            center = (lead.title ?? '').trim();
+        else if (waiting.length)
+            center = waiting.length > 1 ? fmt(ngettext('{n} aguardando', '{n} aguardando', waiting.length), {n: waiting.length}) : _('Aguardando você');
+        else
+            center = total > 1 ? fmt(ngettext('{n} agente', '{n} agentes', total), {n: total}) : (lead.title ?? '').trim();
+        // the shown agent's own state; the summary shows whether anyone waits
+        const leadWaiting = rotate ? lead.state === 'waiting' : waiting.length > 0;
         this._island.setActivity('ai', {
             priority: waiting.length ? 70 : 45,
             accent: color,
@@ -475,7 +528,7 @@ export class AiService extends EventEmitter {
             marquee: true, // a long session name scrolls by like a shop sign
             left: () => new Sparkle({size: 16, color, animate: true}),
             right: () => {
-                const state = waiting.length
+                const state = leadWaiting
                     ? new PulseDot({size: 8, color: '#ff9f0a'})
                     : new Spinner({size: 14, color});
                 if (five === null)
@@ -508,10 +561,32 @@ export class AiService extends EventEmitter {
         this._island.refreshIndicators();
     }
 
+    /** The rotation timer runs only while two or more agents share the pill. */
+    _syncRotation(on) {
+        if (on && !this._rotateId) {
+            // each agent stays at least ROTATE_SEC, and long enough for its
+            // scrolling name to go by once (the lap is known only once shown)
+            this._rotateId = GLib.timeout_add(GLib.PRIORITY_LOW, 1000, () => {
+                const dwell = Math.max(ROTATE_SEC * 1000, this._island.liveTextLapMs + 600);
+                if (Date.now() - this._shownSince >= dwell)
+                    this._syncActivity(this._lastEnabled, {advance: true});
+                return GLib.SOURCE_CONTINUE;
+            });
+        } else if (!on) {
+            this._stopRotation();
+        }
+    }
+
+    _stopRotation() {
+        if (this._rotateId)
+            GLib.source_remove(this._rotateId);
+        this._rotateId = 0;
+    }
+
     focus(session) {
         this._island.collapse();
         if (!session.pid || !focusProcessWindow(session.pid))
-            this._island.toast({kind: 'banner', icon: 'dialog-information-symbolic', title: session.title, subtitle: 'Janela do terminal não encontrada', duration: 2500});
+            this._island.toast({kind: 'banner', icon: 'dialog-information-symbolic', title: session.title, subtitle: _('Janela do terminal não encontrada'), duration: 2500});
     }
 
     // ------------------------------------------------------------ usage ---
@@ -550,12 +625,38 @@ export class AiService extends EventEmitter {
             this._usageBusy = false;
         }
         this.emit('usage');
+        this._checkAlerts();
         if (this._lastEnabled !== undefined)
             this._syncActivity(this._lastEnabled); // the pill shows the 5-hour share
     }
 
+    /** A plan limit passed 80% or 95%: say so once per window. */
+    _checkAlerts() {
+        if (!this.usage?.limits)
+            return;
+        const {alerts, state} = usageAlerts(this.usage.limits, this._alertState ?? {});
+        this._alertState = state;
+        if (!this._settings.get_boolean('ai-usage-alerts') || !this._settings.get_boolean('enable-ai'))
+            return;
+        const now = Math.floor(Date.now() / 1000);
+        for (const a of alerts) {
+            const {title, subtitle} = alertText(a, now);
+            this._island.toast({
+                id: `ai-limit-${a.tool}-${a.windowId}`,
+                kind: 'banner',
+                icon: 'dialog-warning-symbolic',
+                title,
+                subtitle,
+                accent: a.threshold >= 95 ? '#ff453a' : '#ff9f0a',
+                duration: 7000,
+                tab: 'ai',
+            });
+        }
+    }
+
     destroy() {
         this._cancellable.cancel();
+        this._stopRotation();
         for (const id of [this._pollId, this._usageTimerId, this._soonId, this._limitsId]) {
             if (id)
                 GLib.source_remove(id);

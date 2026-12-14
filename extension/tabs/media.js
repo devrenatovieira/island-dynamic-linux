@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {_} from '../lib/i18n.js';
 import {formatClock, label, makeIcon} from '../lib/utils.js';
 import {Cover, Equalizer, iconButton, setButtonIcon} from '../lib/widgets.js';
 import {skipMode} from '../lib/web.js';
@@ -16,7 +17,7 @@ export class MediaTab {
         this._audio = island.services.audio;
         this.actor = new St.BoxLayout({vertical: true, style_class: 'dil-page dil-media'});
 
-        this._empty = emptyState('audio-x-generic-symbolic', 'Nada tocando', 'Abra o Spotify, um player ou um vídeo no navegador.');
+        this._empty = emptyState('audio-x-generic-symbolic', _('Nada tocando'), _('Abra o Spotify, um player ou um vídeo no navegador.'));
         this.actor.add_child(this._empty);
 
         this._body = new St.BoxLayout({vertical: true});
@@ -43,14 +44,19 @@ export class MediaTab {
         this._body.add_child(head);
 
         // progress
-        this._seek = slider(island, 0, () => {});
+        this._seek = slider(island, 0, v => this._onSeekValue(v));
         this._seek.add_style_class_name('dil-seek');
+        this._seek.can_focus = true;
         this._seeking = false;
+        this._seekTimer = 0;
         this._seek.connect('drag-begin', () => {
             this._seeking = true;
+            this._elapsed.add_style_class_name('dil-media-time-scrub');
+            this._showTimes(this._seek.value * (this._media.active?.length ?? 0));
         });
         this._seek.connect('drag-end', () => {
             this._seeking = false;
+            this._elapsed.remove_style_class_name('dil-media-time-scrub');
             const p = this._media.active;
             if (p?.canSeek)
                 p.seekTo(this._seek.value * p.length);
@@ -65,25 +71,25 @@ export class MediaTab {
 
         // transport
         const controls = new St.BoxLayout({style_class: 'dil-media-controls', x_align: Clutter.ActorAlign.CENTER});
-        this._shuffle = iconButton('media-playlist-shuffle-symbolic', {size: 16, onClick: () => this._media.active?.toggleShuffle(), accessibleName: 'Aleatório'});
-        this._prev = iconButton('media-skip-backward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._skip(-1), accessibleName: 'Anterior'});
-        this._play = iconButton('media-playback-start-symbolic', {size: 26, styleClass: 'dil-icon-button dil-transport dil-play', onClick: () => this._media.active?.playPause(), accessibleName: 'Tocar/Pausar'});
-        this._next = iconButton('media-skip-forward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._skip(1), accessibleName: 'Próxima'});
-        this._loop = iconButton('media-playlist-repeat-symbolic', {size: 16, onClick: () => this._media.active?.cycleLoop(), accessibleName: 'Repetir'});
+        this._shuffle = iconButton('media-playlist-shuffle-symbolic', {size: 16, onClick: () => this._media.active?.toggleShuffle(), accessibleName: _('Aleatório')});
+        this._prev = iconButton('media-skip-backward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._skip(-1), accessibleName: _('Anterior')});
+        this._play = iconButton('media-playback-start-symbolic', {size: 26, styleClass: 'dil-icon-button dil-transport dil-play', onClick: () => this._media.active?.playPause(), accessibleName: _('Tocar/Pausar')});
+        this._next = iconButton('media-skip-forward-symbolic', {size: 22, styleClass: 'dil-icon-button dil-transport', onClick: () => this._skip(1), accessibleName: _('Próxima')});
+        this._loop = iconButton('media-playlist-repeat-symbolic', {size: 16, onClick: () => this._media.active?.cycleLoop(), accessibleName: _('Repetir')});
         for (const b of [this._shuffle, this._prev, this._play, this._next, this._loop])
             controls.add_child(b);
         this._body.add_child(controls);
 
         // volume + open app
         const vol = new St.BoxLayout({style_class: 'dil-media-volume'});
-        this._volIcon = iconButton('audio-volume-high-symbolic', {size: 15, onClick: () => this._audio?.toggleMute(), accessibleName: 'Mudo'});
+        this._volIcon = iconButton('audio-volume-high-symbolic', {size: 15, onClick: () => this._audio?.toggleMute(), accessibleName: _('Mudo')});
         this._vol = slider(island, this._audio?.volume ?? 0, v => this._audio?.setVolume(v));
         vol.add_child(this._volIcon);
         vol.add_child(this._vol);
         vol.add_child(iconButton('view-reveal-symbolic', {size: 15, onClick: () => {
             this._island.collapse();
             this._media.active?.raise();
-        }, accessibleName: 'Abrir player'}));
+        }, accessibleName: _('Abrir player')}));
         this._body.add_child(vol);
 
         // player switcher
@@ -123,8 +129,8 @@ export class MediaTab {
             const seek = mode === 'seek';
             setButtonIcon(this._prev, seek ? 'media-seek-backward-symbolic' : 'media-skip-backward-symbolic');
             setButtonIcon(this._next, seek ? 'media-seek-forward-symbolic' : 'media-skip-forward-symbolic');
-            this._prev.accessible_name = seek ? 'Voltar 10 segundos' : 'Anterior';
-            this._next.accessible_name = seek ? 'Avançar 10 segundos' : 'Próxima';
+            this._prev.accessible_name = seek ? _('Voltar 10 segundos') : _('Anterior');
+            this._next.accessible_name = seek ? _('Avançar 10 segundos') : _('Próxima');
             this._prev.reactive = mode !== 'none';
             this._next.reactive = seek || p.canNext;
             this._prev.opacity = this._prev.reactive ? 255 : 90;
@@ -190,14 +196,52 @@ export class MediaTab {
 
     _tick() {
         const p = this._media.active;
-        if (!p)
-            return;
+        if (!p || this._seeking || this._seekTimer)
+            return; // the user is choosing a position: don't pull the bar back
         const pos = p.position;
         const len = p.length;
+        this._showTimes(pos);
+        setSliderValue(this._seek, len > 0 ? pos / len : 0);
+    }
+
+    _showTimes(pos) {
+        const len = this._media.active?.length ?? 0;
         this._elapsed.text = formatClock(pos);
-        this._remaining.text = len > 0 ? `-${formatClock(len - pos)}` : '';
-        if (!this._seeking)
-            setSliderValue(this._seek, len > 0 ? pos / len : 0);
+        this._remaining.text = len > 0 ? `-${formatClock(Math.max(0, len - pos))}` : '';
+    }
+
+    /**
+     * The bar moved: while dragging, the clock shows where the song will be;
+     * from the mouse wheel it seeks once the wheel stops.
+     */
+    _onSeekValue(v) {
+        const p = this._media.active;
+        if (!p?.canSeek)
+            return;
+        this._showTimes(v * p.length);
+        if (this._seeking)
+            return; // drag-end seeks
+        if (this._seekTimer)
+            GLib.source_remove(this._seekTimer);
+        this._seekTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._seekTimer = 0;
+            this._media.active?.seekTo(this._seek.value * this._media.active.length);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** With the bar focused, ← → jump 5 s instead of switching tabs. */
+    handleKey(event) {
+        if (global.stage.key_focus !== this._seek)
+            return false;
+        const sym = event.get_key_symbol();
+        const step = sym === Clutter.KEY_Right ? 5 : sym === Clutter.KEY_Left ? -5 : 0;
+        const p = this._media.active;
+        if (!step || !p?.canSeek)
+            return false;
+        p.seekBy(step);
+        this._tick();
+        return true;
     }
 
     onShow() {
@@ -220,6 +264,9 @@ export class MediaTab {
     }
 
     destroy() {
+        if (this._seekTimer)
+            GLib.source_remove(this._seekTimer);
+        this._seekTimer = 0;
         this.onHide();
         this._media.disconnectObject(this);
         this._audio?.disconnectObject(this);

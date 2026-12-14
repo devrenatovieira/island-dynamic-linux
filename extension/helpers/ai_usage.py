@@ -189,7 +189,7 @@ def summarize(tool, files):
     days = [(now - dt.timedelta(days=d)).strftime("%Y-%m-%d") for d in range(6, -1, -1)]
     day_totals = {d: 0 for d in days}
     res = {"today": empty(), "window5h": empty(), "week": empty()}
-    models, projects = {}, {}
+    models, projects, today_models = {}, {}, {}
     sessions_today = 0
     last_activity = None
     for entry in files:
@@ -203,6 +203,7 @@ def summarize(tool, files):
                     models[model] = models.get(model, 0) + sum(row[:4])
                 if day == today:
                     acc(res["today"], row)
+                    acc(today_models.setdefault(model, empty()), row)  # for the cost estimate
                     active_today = True
                     proj = entry.get("project") or "?"
                     projects[proj] = projects.get(proj, 0) + sum(row[:4])
@@ -217,6 +218,7 @@ def summarize(tool, files):
         "days": [{"date": d, "total": day_totals[d]} for d in days],
         "models": [{"name": m, "total": t} for m, t in sorted(models.items(), key=lambda x: -x[1])[:4]],
         "projects": [{"name": p, "total": t} for p, t in sorted(projects.items(), key=lambda x: -x[1])[:4]],
+        "today_models": [dict(v, name=m) for m, v in sorted(today_models.items(), key=lambda x: -x[1]["total"])],
         "sessions_today": sessions_today,
         "last_activity": last_activity,
     })

@@ -8,6 +8,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {appRule, rememberApp} from '../lib/apprules.js';
+import {_} from '../lib/i18n.js';
+
 const MAX_ITEMS = 40;
 
 export class NotificationsService extends EventEmitter {
@@ -75,7 +78,7 @@ export class NotificationsService extends EventEmitter {
         const item = {
             notification,
             source,
-            title: notification.title || source.title || 'Notificação',
+            title: notification.title || source.title || _('Notificação'),
             body: (notification.body || '').replace(/\s*\n+\s*/g, ' '),
             app: source.title || '',
             gicon: notification.gicon || source.icon || null,
@@ -97,11 +100,16 @@ export class NotificationsService extends EventEmitter {
         this.unread++;
         this.emit('changed');
 
+        this._rememberApp(item.app);
         if (!this._settings.get_boolean('enable-notifications'))
             return;
         const critical = notification.urgency === MessageTray.Urgency.CRITICAL;
         if (this.dnd && !critical)
             return;
+        const limit = this._settings.get_int('notification-timeout');
+        const rule = appRule(this._settings.get_value('notification-app-rules').deepUnpack(), item.app);
+        if (rule === 'mute' && !critical)
+            return; // still in the notification centre, just no banner
         const actions = (notification.actions ?? []).slice(0, 3).map((a, i) => ({
             label: a.label,
             style: i === 0 ? 'primary' : undefined,
@@ -119,13 +127,22 @@ export class NotificationsService extends EventEmitter {
             source: 'notification',
             subtitle: item.body ? `${item.app && item.app !== item.title ? `${item.app} · ` : ''}${item.body}` : item.app,
             accent: critical ? '#ff453a' : undefined,
-            duration: actions.length ? 9000 : notification.forFeedback ? 2500 : 5000,
-            sticky: critical,
+            duration: Math.min(actions.length ? 9000 : notification.forFeedback ? 2500 : 5000, limit || Infinity),
+            // a hard limit beats hover, preview and urgency; only a per-app "Fixar" keeps it
+            forceAfter: rule === 'pin' ? 0 : limit,
+            sticky: critical || rule === 'pin',
             actions,
             closable: true,
             onActivate: () => this.activate(item),
             tab: 'notifications',
         });
+    }
+
+    _rememberApp(app) {
+        // written only for a new app: a busy chat must not hit dconf on every message
+        const seen = this._settings.get_strv('notification-seen-apps');
+        if (app && !seen.includes(app))
+            this._settings.set_strv('notification-seen-apps', rememberApp(seen, app));
     }
 
     _removeItem(item) {

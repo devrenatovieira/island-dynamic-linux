@@ -1,0 +1,2064 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the island-dynamic-linux package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: island-dynamic-linux\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 09:18-0400\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: extension/lib/aicost.js:88
+msgid "≈ {amount} hoje (preço de API)"
+msgstr ""
+
+#: extension/lib/backup.js:38
+msgid "O arquivo não é um JSON válido"
+msgstr ""
+
+#: extension/lib/backup.js:41
+msgid "O arquivo não é um backup da Ilha"
+msgstr ""
+
+#: extension/lib/backup.js:43
+msgid "Backup de uma versão mais nova da Ilha"
+msgstr ""
+
+#: extension/lib/gitstat.js:32
+msgid "{n} arquivo (+{added} −{removed})"
+msgid_plural "{n} arquivos (+{added} −{removed})"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/lib/gitstat.js:40
+msgid "Terminou · {diff}"
+msgstr ""
+
+#: extension/lib/island.js:59
+msgid "Ilha dinâmica"
+msgstr ""
+
+#: extension/lib/meetings.js:58
+msgid "Reunião"
+msgstr ""
+
+#: extension/lib/meetings.js:59
+msgid "{meeting} em {m} min"
+msgstr ""
+
+#: extension/lib/meetings.js:59
+msgid "{meeting} agora"
+msgstr ""
+
+#: extension/lib/privacy.js:23
+msgid "Um app"
+msgstr ""
+
+#: extension/lib/privacy.js:40
+msgid "Câmera"
+msgstr ""
+
+#: extension/lib/privacy.js:42
+msgid "Tela compartilhada"
+msgstr ""
+
+#: extension/lib/promptqueue.js:9
+msgid "{n} de {total}"
+msgstr ""
+
+#: extension/lib/storage.js:31
+msgid "Sistema"
+msgstr ""
+
+#: extension/lib/storage.js:33
+msgid "Pessoal"
+msgstr ""
+
+#: extension/lib/storage.js:35
+msgid "Inicialização"
+msgstr ""
+
+#: extension/lib/storage.js:35
+msgid "Inicialização (EFI)"
+msgstr ""
+
+#: extension/lib/timers.js:8 extension/prefs.js:18 extension/prefs.js:474
+#: extension/services/timer.js:79 extension/services/timer.js:88
+#: extension/tabs/timer.js:51 extension/views/expanded.js:30
+msgid "Timer"
+msgstr ""
+
+#: extension/lib/usagealerts.js:59 extension/tabs/ai.js:28
+msgid "renova em {m} min"
+msgstr ""
+
+#: extension/lib/usagealerts.js:62 extension/tabs/ai.js:31
+msgid "renova em {h} h {m} min"
+msgstr ""
+
+#: extension/lib/usagealerts.js:62 extension/tabs/ai.js:31
+msgid "renova em {h} h"
+msgstr ""
+
+#: extension/lib/usagealerts.js:64
+msgid "renova em {d} d"
+msgstr ""
+
+#: extension/lib/usagealerts.js:70
+msgid "5 horas"
+msgstr ""
+
+#: extension/lib/usagealerts.js:70
+msgid "Semanal"
+msgstr ""
+
+#: extension/lib/usagealerts.js:71
+msgid "Semanal (Opus)"
+msgstr ""
+
+#: extension/lib/usagealerts.js:71
+msgid "Semanal (Sonnet)"
+msgstr ""
+
+#: extension/lib/usagealerts.js:78
+msgid "da janela de 5 horas"
+msgstr ""
+
+#: extension/lib/usagealerts.js:79
+msgid "do limite {window}"
+msgstr ""
+
+#: extension/lib/usagealerts.js:82
+msgid "Passou de {pct}%"
+msgstr ""
+
+#: extension/lib/utils.js:102 extension/tabs/ai.js:144 extension/tabs/ai.js:156
+msgid "agora"
+msgstr ""
+
+#: extension/lib/wrapped.js:46
+msgid "Horas com o Claude"
+msgstr ""
+
+#: extension/lib/wrapped.js:46
+msgid "{hours} h em {days} dias"
+msgstr ""
+
+#: extension/lib/wrapped.js:47
+msgid "Maior sequência"
+msgstr ""
+
+#: extension/lib/wrapped.js:47
+msgid "{days} dias seguidos"
+msgstr ""
+
+#: extension/lib/wrapped.js:48
+msgid "Sessões e prompts"
+msgstr ""
+
+#: extension/lib/wrapped.js:48
+msgid "{sessions} sessões · {prompts} prompts"
+msgstr ""
+
+#: extension/lib/wrapped.js:49
+msgid "Modelo favorito"
+msgstr ""
+
+#: extension/lib/wrapped.js:50
+msgid "Linhas escritas"
+msgstr ""
+
+#: extension/lib/wrapped.js:51
+msgid "Commits"
+msgstr ""
+
+#: extension/lib/wrapped.js:52
+msgid "Tokens"
+msgstr ""
+
+#: extension/lib/wrapped.js:53
+msgid "Valor em preço de API"
+msgstr ""
+
+#: extension/lib/wrapped.js:54
+msgid "Horário de pico"
+msgstr ""
+
+#: extension/lib/wrapped.js:57
+msgid "Sua retrospectiva {year}"
+msgstr ""
+
+#: extension/lib/wrapped.js:57 extension/wrappedPage.js:83
+#: extension/wrappedPage.js:92
+msgid "Sua retrospectiva"
+msgstr ""
+
+#: extension/prefs.js:17 extension/views/expanded.js:24
+msgid "Início"
+msgstr ""
+
+#: extension/prefs.js:17 extension/prefs.js:462
+msgid "Música"
+msgstr ""
+
+#: extension/prefs.js:17 extension/tabs/apps.js:70
+#: extension/views/expanded.js:26
+msgid "Apps e janelas"
+msgstr ""
+
+#: extension/prefs.js:17 extension/views/expanded.js:27
+msgid "Controles"
+msgstr ""
+
+#: extension/prefs.js:18 extension/prefs.js:527 extension/views/expanded.js:28
+msgid "Inteligência artificial"
+msgstr ""
+
+#: extension/prefs.js:18
+msgid "Notificações"
+msgstr ""
+
+#: extension/prefs.js:19 extension/views/expanded.js:31
+msgid "Área de transferência"
+msgstr ""
+
+#: extension/prefs.js:53
+msgid "Tela principal (segue a principal do sistema)"
+msgstr ""
+
+#: extension/prefs.js:66
+msgid "{screen} (desconectada agora)"
+msgstr ""
+
+#: extension/prefs.js:67
+msgid "Tela"
+msgstr ""
+
+#: extension/prefs.js:67
+msgid "Ou arraste a ilha até a outra tela"
+msgstr ""
+
+#: extension/prefs.js:72
+msgid "Nome na ilha"
+msgstr ""
+
+#: extension/prefs.js:122
+msgid "Minha imagem…"
+msgstr ""
+
+#: extension/prefs.js:135
+msgid "Imagens PNG ou SVG"
+msgstr ""
+
+#: extension/prefs.js:139
+msgid "Escolha a imagem do mascote"
+msgstr ""
+
+#: extension/prefs.js:172
+msgid "Ações rápidas"
+msgstr ""
+
+#: extension/prefs.js:173
+msgid ""
+"Pílulas na aba Controles que rodam um comando seu (com sh -c). Sem nenhuma, "
+"a fileira some."
+msgstr ""
+
+#: extension/prefs.js:177
+msgid "Nome"
+msgstr ""
+
+#: extension/prefs.js:178
+msgid "Comando (ex.: gnome-terminal)"
+msgstr ""
+
+#: extension/prefs.js:179
+msgid "Ícone (opcional, ex.: {icon})"
+msgstr ""
+
+#: extension/prefs.js:180
+msgid "Adicionar ação"
+msgstr ""
+
+#: extension/prefs.js:181
+msgid "Adicionar"
+msgstr ""
+
+#: extension/prefs.js:205
+msgid "Remover"
+msgstr ""
+
+#: extension/prefs.js:225
+msgid "Perfil"
+msgstr ""
+
+#: extension/prefs.js:226
+msgid "Você"
+msgstr ""
+
+#: extension/prefs.js:226
+msgid "O nome aparece no meio da ilha. Deixe vazio para não mostrar nada."
+msgstr ""
+
+#: extension/prefs.js:230
+msgid "Mascote"
+msgstr ""
+
+#: extension/prefs.js:231
+msgid ""
+"Quem pula ao lado da ilha para te avisar. Escolha um personagem ou use uma "
+"imagem sua (PNG ou SVG)."
+msgstr ""
+
+#: extension/prefs.js:233
+msgid "Mostrar o mascote"
+msgstr ""
+
+#: extension/prefs.js:233
+msgid "Clique nele para abrir o aviso"
+msgstr ""
+
+#: extension/prefs.js:239
+msgid "Geral"
+msgstr ""
+
+#: extension/prefs.js:240 extension/prefs.js:242
+msgid "Posição"
+msgstr ""
+
+#: extension/prefs.js:240
+msgid "Onde a ilha mora na tela"
+msgstr ""
+
+#: extension/prefs.js:243
+msgid "Dentro do painel superior"
+msgstr ""
+
+#: extension/prefs.js:244
+msgid "Flutuando abaixo do painel"
+msgstr ""
+
+#: extension/prefs.js:245
+msgid "Colada na borda (estilo notch)"
+msgstr ""
+
+#: extension/prefs.js:246
+msgid "Livre: qualquer lugar da tela"
+msgstr ""
+
+#: extension/prefs.js:249
+msgid "Mover para"
+msgstr ""
+
+#: extension/prefs.js:250
+msgid "Ou arraste a própria ilha com o mouse para onde quiser"
+msgstr ""
+
+#: extension/prefs.js:266
+msgid "Ajuste vertical"
+msgstr ""
+
+#: extension/prefs.js:266
+msgid "Pixels a mais ou a menos"
+msgstr ""
+
+#: extension/prefs.js:267
+msgid "Em repouso mostrar"
+msgstr ""
+
+#: extension/prefs.js:268
+msgid "Relógio"
+msgstr ""
+
+#: extension/prefs.js:268
+msgid "Data e relógio"
+msgstr ""
+
+#: extension/prefs.js:268
+msgid "Nada (só a pílula)"
+msgstr ""
+
+#: extension/prefs.js:270
+msgid "Mostrar segundos no relógio"
+msgstr ""
+
+#: extension/prefs.js:271
+msgid "Horário durante atividades"
+msgstr ""
+
+#: extension/prefs.js:271
+msgid "Música, timer e agentes não escondem o relógio"
+msgstr ""
+
+#: extension/prefs.js:272
+msgid "Wi-Fi, som e bateria na ilha"
+msgstr ""
+
+#: extension/prefs.js:272
+msgid "Clique neles para abrir os controles"
+msgstr ""
+
+#: extension/prefs.js:273
+msgid "Esconder o relógio do painel"
+msgstr ""
+
+#: extension/prefs.js:273
+msgid "A ilha assume o relógio quando está dentro do painel"
+msgstr ""
+
+#: extension/prefs.js:274
+msgid "Mostrar sobre tela cheia"
+msgstr ""
+
+#: extension/prefs.js:274
+msgid "Desligado: em jogos e vídeos o GNOME mostra seus avisos padrão"
+msgstr ""
+
+#: extension/prefs.js:278
+msgid "Substituir o painel do Ubuntu"
+msgstr ""
+
+#: extension/prefs.js:279
+msgid ""
+"A ilha assume o canto superior direito e a central de notificações. Desligue "
+"para voltar ao padrão."
+msgstr ""
+
+#: extension/prefs.js:281
+msgid "Ícones do sistema (Wi-Fi, som, bateria)"
+msgstr ""
+
+#: extension/prefs.js:281
+msgid "Some do canto; Super+S abre os controles na ilha"
+msgstr ""
+
+#: extension/prefs.js:282
+msgid "Ícones de apps da bandeja"
+msgstr ""
+
+#: extension/prefs.js:282
+msgid "Vão para a aba Início da ilha; o menu de cada um continua abrindo"
+msgstr ""
+
+#: extension/prefs.js:283
+msgid "Central de notificações e calendário"
+msgstr ""
+
+#: extension/prefs.js:283
+msgid "Clique no relógio, Super+V e botão direito abrem a central da ilha"
+msgstr ""
+
+#: extension/prefs.js:286
+msgid "Comportamento"
+msgstr ""
+
+#: extension/prefs.js:287
+msgid "Abrir ao passar o mouse"
+msgstr ""
+
+#: extension/prefs.js:287
+msgid "Um clique fixa aberta; avisos com botões não são cobertos"
+msgstr ""
+
+#: extension/prefs.js:288
+msgid "Prévia da notificação no mouse"
+msgstr ""
+
+#: extension/prefs.js:288
+msgid "Mostra o texto inteiro; some quando o mouse sai"
+msgstr ""
+
+#: extension/prefs.js:289
+msgid "Passar o mouse nas abas troca de aba"
+msgstr ""
+
+#: extension/prefs.js:289
+msgid "Desligado: clique na aba para selecioná-la"
+msgstr ""
+
+#: extension/prefs.js:290
+msgid "Mouse no ícone da música abre só o player"
+msgstr ""
+
+#: extension/prefs.js:290
+msgid "Sem as outras abas, só a música"
+msgstr ""
+
+#: extension/prefs.js:291
+msgid "Nomes longos rolam como letreiro"
+msgstr ""
+
+#: extension/prefs.js:291
+msgid "Desligado: o nome é cortado com reticências"
+msgstr ""
+
+#: extension/prefs.js:292
+msgid "Armazenamento na aba Início"
+msgstr ""
+
+#: extension/prefs.js:292
+msgid "Clique nele para ver todos os discos"
+msgstr ""
+
+#: extension/prefs.js:293
+msgid "Arquivos recentes na aba Início"
+msgstr ""
+
+#: extension/prefs.js:293
+msgid "Os últimos 5 abertos; um clique abre com o app padrão"
+msgstr ""
+
+#: extension/prefs.js:294
+msgid "Nota rápida na aba Início"
+msgstr ""
+
+#: extension/prefs.js:294
+msgid ""
+"Salva só neste computador, em ~/.local/share/island-dynamic-linux/note.txt"
+msgstr ""
+
+#: extension/prefs.js:295
+msgid "Saída de áudio e microfone nos controles"
+msgstr ""
+
+#: extension/prefs.js:295
+msgid "Logo abaixo de Wi-Fi e Bluetooth"
+msgstr ""
+
+#: extension/prefs.js:296
+msgid "Atraso do hover (ms)"
+msgstr ""
+
+#: extension/prefs.js:297
+msgid "Recolher após sair (ms)"
+msgstr ""
+
+#: extension/prefs.js:298
+msgid "Rolar sobre a ilha"
+msgstr ""
+
+#: extension/prefs.js:299
+msgid "Muda o volume"
+msgstr ""
+
+#: extension/prefs.js:299
+msgid "Troca de música"
+msgstr ""
+
+#: extension/prefs.js:299
+msgid "Nada"
+msgstr ""
+
+#: extension/prefs.js:301
+msgid "Deslizar dois dedos troca de música"
+msgstr ""
+
+#: extension/prefs.js:301
+msgid ""
+"No touchpad, na horizontal sobre a ilha recolhida; a rolagem vertical segue "
+"a opção acima"
+msgstr ""
+
+#: extension/prefs.js:306
+msgid "Atalhos"
+msgstr ""
+
+#: extension/prefs.js:307
+msgid ""
+"Clique em qualquer parte: abre · Mouse em cima: abre (clique para fixar) · "
+"Botão do meio: tocar/pausar · Botão direito: notificações e agenda · Esc: "
+"fecha · ←/→: abas · 1–9: janela na aba Apps"
+msgstr ""
+
+#: extension/prefs.js:309
+msgid "Abrir/fechar a ilha"
+msgstr ""
+
+#: extension/prefs.js:309
+msgid "Trocar de app"
+msgstr ""
+
+#: extension/prefs.js:309
+msgid "Check-up do mascote"
+msgstr ""
+
+#: extension/prefs.js:309 extension/prefs.js:481
+msgid "Histórico da área de transferência"
+msgstr ""
+
+#: extension/prefs.js:322
+msgid "Backup das configurações"
+msgstr ""
+
+#: extension/prefs.js:322
+msgid "Leve sua ilha para outro computador"
+msgstr ""
+
+#: extension/prefs.js:325
+msgid "Backup da Ilha (JSON)"
+msgstr ""
+
+#: extension/prefs.js:329
+msgid "Exportar"
+msgstr ""
+
+#: extension/prefs.js:329
+msgid "Salva todas as opções num arquivo .json"
+msgstr ""
+
+#: extension/prefs.js:330
+msgid "Exportar…"
+msgstr ""
+
+#: extension/prefs.js:332
+msgid "Exportar configurações"
+msgstr ""
+
+#: extension/prefs.js:343
+msgid "Configurações exportadas"
+msgstr ""
+
+#: extension/prefs.js:345
+msgid "Não foi possível exportar: {error}"
+msgstr ""
+
+#: extension/prefs.js:351
+msgid "Importar"
+msgstr ""
+
+#: extension/prefs.js:351
+msgid "Aplica as opções de um backup; valores inválidos são ignorados"
+msgstr ""
+
+#: extension/prefs.js:352
+msgid "Importar…"
+msgstr ""
+
+#: extension/prefs.js:354
+msgid "Importar configurações"
+msgstr ""
+
+#: extension/prefs.js:379
+msgid "{applied} opção importada, {skipped} ignorada"
+msgid_plural "{applied} opções importadas, {skipped} ignoradas"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/prefs.js:380
+msgid "{applied} opção importada"
+msgid_plural "{applied} opções importadas"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/prefs.js:392
+msgid "Visual"
+msgstr ""
+
+#: extension/prefs.js:393
+msgid "Movimento e cor"
+msgstr ""
+
+#: extension/prefs.js:394
+msgid "Animação de mola"
+msgstr ""
+
+#: extension/prefs.js:395
+msgid "Suave"
+msgstr ""
+
+#: extension/prefs.js:395
+msgid "Natural (recomendado)"
+msgstr ""
+
+#: extension/prefs.js:395
+msgid "Rápida"
+msgstr ""
+
+#: extension/prefs.js:396
+msgid ""
+"Física real: a ilha mantém o impulso quando muda de forma no meio do caminho"
+msgstr ""
+
+#: extension/prefs.js:397
+msgid "Cor de destaque"
+msgstr ""
+
+#: extension/prefs.js:408
+msgid "Brilho com a cor da capa"
+msgstr ""
+
+#: extension/prefs.js:408
+msgid "A ilha ganha um halo na cor do álbum que está tocando"
+msgstr ""
+
+#: extension/prefs.js:409
+msgid "Ilha na cor da capa"
+msgstr ""
+
+#: extension/prefs.js:409
+msgid ""
+"Com música em destaque, o fundo da ilha fica num tom escuro da cor do álbum"
+msgstr ""
+
+#: extension/prefs.js:410
+msgid "Opacidade do fundo (%)"
+msgstr ""
+
+#: extension/prefs.js:411
+msgid "Tema"
+msgstr ""
+
+#: extension/prefs.js:412
+msgid "Clássico"
+msgstr ""
+
+#: extension/prefs.js:412
+msgid "Vidro (translúcido com desfoque)"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Contorno brilhante"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Minimalista"
+msgstr ""
+
+#: extension/prefs.js:414
+msgid "A cor da capa, a opacidade e a cor de destaque continuam valendo"
+msgstr ""
+
+#: extension/prefs.js:415
+msgid "Seguir \"Reduzir animação\" do sistema"
+msgstr ""
+
+#: extension/prefs.js:415
+msgid ""
+"Com as animações do sistema desligadas, a ilha muda de forma na hora, sem "
+"quicar"
+msgstr ""
+
+#: extension/prefs.js:418
+msgid "Abas da ilha expandida"
+msgstr ""
+
+#: extension/prefs.js:418
+msgid "Ligue, desligue e reordene"
+msgstr ""
+
+#: extension/prefs.js:459
+msgid "Atividades"
+msgstr ""
+
+#: extension/prefs.js:460
+msgid "Atividades ao vivo e avisos"
+msgstr ""
+
+#: extension/prefs.js:461
+msgid "Mascote vigia o sistema"
+msgstr ""
+
+#: extension/prefs.js:461
+msgid ""
+"Avisa de memória cheia, disco acabando, CPU quente ou travada e serviços com "
+"falha"
+msgstr ""
+
+#: extension/prefs.js:462
+msgid "Capa + equalizador enquanto toca (qualquer player MPRIS)"
+msgstr ""
+
+#: extension/prefs.js:463
+msgid "Avisar troca de faixa"
+msgstr ""
+
+#: extension/prefs.js:464
+msgid "Botões ±10 s em vídeos da web"
+msgstr ""
+
+#: extension/prefs.js:464
+msgid "Quando o site não tem próxima/anterior"
+msgstr ""
+
+#: extension/prefs.js:465
+msgid "Ícone do site que está tocando"
+msgstr ""
+
+#: extension/prefs.js:465
+msgid "Baixa o favicon do site uma vez e guarda"
+msgstr ""
+
+#: extension/prefs.js:466
+msgid "Volume e brilho"
+msgstr ""
+
+#: extension/prefs.js:466
+msgid "Substitui o pop-up padrão do GNOME"
+msgstr ""
+
+#: extension/prefs.js:467
+msgid "Notificações na ilha"
+msgstr ""
+
+#: extension/prefs.js:468
+msgid "Notificações somem após (ms)"
+msgstr ""
+
+#: extension/prefs.js:468
+msgid ""
+"Mesmo com o mouse em cima ou urgentes; 0 = sem limite. Continuam na central"
+msgstr ""
+
+#: extension/prefs.js:469
+msgid "Substituir banners do GNOME"
+msgstr ""
+
+#: extension/prefs.js:469
+msgid "Os banners padrão voltam automaticamente em tela cheia"
+msgstr ""
+
+#: extension/prefs.js:470 extension/tabs/home.js:194
+msgid "Bateria"
+msgstr ""
+
+#: extension/prefs.js:470
+msgid "Carregador conectado, carga completa e bateria fraca"
+msgstr ""
+
+#: extension/prefs.js:471 extension/tabs/controls.js:77
+msgid "Bluetooth"
+msgstr ""
+
+#: extension/prefs.js:471
+msgid "Fones e dispositivos conectando"
+msgstr ""
+
+#: extension/prefs.js:472 extension/tabs/home.js:123
+msgid "Rede"
+msgstr ""
+
+#: extension/prefs.js:472
+msgid "Conectou / ficou offline"
+msgstr ""
+
+#: extension/prefs.js:473
+msgid "Gravação de tela"
+msgstr ""
+
+#: extension/prefs.js:473
+msgid "Ponto vermelho com o tempo; clique para parar"
+msgstr ""
+
+#: extension/prefs.js:475
+msgid "Foco liga o Não perturbe"
+msgstr ""
+
+#: extension/prefs.js:475
+msgid "Enquanto o Pomodoro Foco roda; depois volta como estava"
+msgstr ""
+
+#: extension/prefs.js:476
+msgid "Indicador de privacidade"
+msgstr ""
+
+#: extension/prefs.js:476
+msgid ""
+"Ponto laranja (microfone), verde (câmera) e roxo (tela compartilhada) com o "
+"nome do app"
+msgstr ""
+
+#: extension/prefs.js:477
+msgid "Próxima reunião"
+msgstr ""
+
+#: extension/prefs.js:477
+msgid ""
+"Da agenda do GNOME; botão Entrar quando houver link do Meet, Teams ou Zoom"
+msgstr ""
+
+#: extension/prefs.js:478
+msgid "Mostrar a reunião antes (min)"
+msgstr ""
+
+#: extension/prefs.js:479
+msgid "Progresso de apps"
+msgstr ""
+
+#: extension/prefs.js:479
+msgid "Downloads e cópias de arquivos com anel de progresso"
+msgstr ""
+
+#: extension/prefs.js:480
+msgid "Avisar download concluído"
+msgstr ""
+
+#: extension/prefs.js:480
+msgid "Com Abrir e Mostrar na pasta"
+msgstr ""
+
+#: extension/prefs.js:481
+msgid ""
+"Super+Alt+V mostra os últimos 7 itens copiados; fica só na memória e ignora "
+"senhas"
+msgstr ""
+
+#: extension/prefs.js:482
+msgid "Escolher um item já cola"
+msgstr ""
+
+#: extension/prefs.js:482
+msgid "Desligado: só copia, e você cola com Ctrl+V"
+msgstr ""
+
+#: extension/prefs.js:483
+msgid "Aviso ao copiar"
+msgstr ""
+
+#: extension/prefs.js:483
+msgid "A ilha mostra rapidamente o que foi copiado"
+msgstr ""
+
+#: extension/prefs.js:488
+msgid "Notificações por app"
+msgstr ""
+
+#: extension/prefs.js:489
+msgid ""
+"Silenciar: fica só na central. Fixar: o aviso fica na ilha até você "
+"responder."
+msgstr ""
+
+#: extension/prefs.js:491
+msgid "Normal"
+msgstr ""
+
+#: extension/prefs.js:491
+msgid "Silenciar"
+msgstr ""
+
+#: extension/prefs.js:491
+msgid "Fixar"
+msgstr ""
+
+#: extension/prefs.js:498
+msgid "Nenhum app notificou ainda"
+msgstr ""
+
+#: extension/prefs.js:528
+msgid ""
+"Claude Code é detectado sozinho. Para outras IAs use tools/island-agent "
+"(veja o README). Tudo é lido localmente."
+msgstr ""
+
+#: extension/prefs.js:530
+msgid "Agentes de IA na ilha"
+msgstr ""
+
+#: extension/prefs.js:530
+msgid "Mostra quando um agente está trabalhando ou esperando você"
+msgstr ""
+
+#: extension/prefs.js:531
+msgid "Tempo até renovar o limite de 5 h"
+msgstr ""
+
+#: extension/prefs.js:531
+msgid "Na pílula: \"3h15 30%\" em vez de \"5h 30%\""
+msgstr ""
+
+#: extension/prefs.js:532
+msgid "Avisar quando um agente termina"
+msgstr ""
+
+#: extension/prefs.js:532
+msgid "Não avisa se o terminal dele já está em foco"
+msgstr ""
+
+#: extension/prefs.js:533
+msgid "Resumo do que mudou ao terminar"
+msgstr ""
+
+#: extension/prefs.js:533
+msgid ""
+"\"Terminou · 4 arquivos (+120 −30)\" pelo git diff da pasta, com botão Ver "
+"diff"
+msgstr ""
+
+#: extension/prefs.js:534
+msgid "Avisar ao chegar perto do limite"
+msgstr ""
+
+#: extension/prefs.js:534
+msgid ""
+"Ao passar de 80% e de 95% da janela de 5 h ou semanal; uma vez por janela"
+msgstr ""
+
+#: extension/prefs.js:535
+msgid "Custo estimado do dia"
+msgstr ""
+
+#: extension/prefs.js:535
+msgid "Na aba IA: quanto os tokens de hoje custariam no preço de API"
+msgstr ""
+
+#: extension/prefs.js:536
+msgid "Vários agentes: mostrar um de cada vez"
+msgstr ""
+
+#: extension/prefs.js:536
+msgid "A pílula alterna entre eles a cada 4 s; desligado mostra \"N agentes\""
+msgstr ""
+
+#: extension/prefs.js:537
+msgid "Detectar outras IAs pelos processos"
+msgstr ""
+
+#: extension/prefs.js:538
+msgid "Atualizar uso de tokens a cada (min)"
+msgstr ""
+
+#: extension/prefs.js:555
+msgid "Começar"
+msgstr ""
+
+#: extension/prefs.js:558
+msgid "Bem-vindo à Ilha Dinâmica"
+msgstr ""
+
+#: extension/prefs.js:560
+msgid ""
+"Escolha como a ilha vai te chamar e quem vai pular ao lado dela para te "
+"avisar das coisas. Dá para mudar tudo depois aqui mesmo."
+msgstr ""
+
+#: extension/prefs.js:567
+msgid "Boas-vindas"
+msgstr ""
+
+#: extension/services/ai.js:39
+msgid "IA"
+msgstr ""
+
+#: extension/services/ai.js:340
+msgid "Modelo carregado"
+msgstr ""
+
+#: extension/services/ai.js:340
+msgid "Servidor local"
+msgstr ""
+
+#: extension/services/ai.js:421
+msgid "{agent} concluiu"
+msgstr ""
+
+#: extension/services/ai.js:426
+msgid "Ver diff"
+msgstr ""
+
+#: extension/services/ai.js:454
+msgid "Nenhum terminal encontrado"
+msgstr ""
+
+#: extension/services/ai.js:454
+msgid "Instale gnome-terminal, kgx ou ptyxis"
+msgstr ""
+
+#: extension/services/ai.js:468
+msgid "{agent} precisa de você"
+msgstr ""
+
+#: extension/services/ai.js:517 extension/tabs/ai.js:106
+#: extension/tabs/home.js:354
+msgid "{n} aguardando"
+msgid_plural "{n} aguardando"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/services/ai.js:517 extension/tabs/ai.js:16
+msgid "Aguardando você"
+msgstr ""
+
+#: extension/services/ai.js:519
+msgid "{n} agente"
+msgid_plural "{n} agentes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/services/ai.js:589
+msgid "Janela do terminal não encontrada"
+msgstr ""
+
+#: extension/services/bluetooth.js:72
+msgid "Falha: {error}"
+msgstr ""
+
+#: extension/services/bluetooth.js:102 extension/services/network.js:99
+#: extension/tabs/controls.js:327
+msgid "Conectado"
+msgstr ""
+
+#: extension/services/bluetooth.js:102 extension/tabs/controls.js:249
+#: extension/tabs/controls.js:327
+msgid "Desconectado"
+msgstr ""
+
+#: extension/services/clipboard.js:90
+msgid "Copiado"
+msgstr ""
+
+#: extension/services/clipboard.js:185 extension/tabs/clipboard.js:61
+msgid "Imagem"
+msgstr ""
+
+#: extension/services/clipboard.js:188
+msgid "{n} arquivo: {names}"
+msgid_plural "{n} arquivos: {names}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/services/meetings.js:188
+msgid "Começa às {time}"
+msgstr ""
+
+#: extension/services/meetings.js:193
+msgid "Entrar"
+msgstr ""
+
+#: extension/services/meetings.js:194
+msgid "Abrir agenda"
+msgstr ""
+
+#: extension/services/network.js:104
+msgid "Sem conexão"
+msgstr ""
+
+#: extension/services/network.js:104
+msgid "Você está offline"
+msgstr ""
+
+#: extension/services/network.js:209
+msgid "Falha ao conectar: {error}"
+msgstr ""
+
+#: extension/services/notifications.js:81
+msgid "Notificação"
+msgstr ""
+
+#: extension/services/power.js:21
+msgid "Economia"
+msgstr ""
+
+#: extension/services/power.js:21
+msgid "Equilibrado"
+msgstr ""
+
+#: extension/services/power.js:21
+msgid "Desempenho"
+msgstr ""
+
+#: extension/services/power.js:95
+msgid "{time} até carregar"
+msgstr ""
+
+#: extension/services/power.js:95
+msgid "{time} restantes"
+msgstr ""
+
+#: extension/services/power.js:135
+msgid "Carga completa"
+msgstr ""
+
+#: extension/services/power.js:138 extension/tabs/home.js:194
+msgid "Carregando"
+msgstr ""
+
+#: extension/services/power.js:140
+msgid "Na bateria"
+msgstr ""
+
+#: extension/services/power.js:154
+msgid "Bateria fraca"
+msgstr ""
+
+#: extension/services/power.js:154
+msgid "{pct}% restante"
+msgstr ""
+
+#: extension/services/progress.js:167
+msgid "Download concluído"
+msgstr ""
+
+#: extension/services/progress.js:172 extension/tabs/clipboard.js:71
+msgid "Abrir"
+msgstr ""
+
+#: extension/services/progress.js:173
+msgid "Mostrar na pasta"
+msgstr ""
+
+#: extension/services/prompts.js:30
+msgid "executar um comando"
+msgstr ""
+
+#: extension/services/prompts.js:31 extension/services/prompts.js:32
+msgid "editar um arquivo"
+msgstr ""
+
+#: extension/services/prompts.js:33
+msgid "criar um arquivo"
+msgstr ""
+
+#: extension/services/prompts.js:34
+msgid "editar um notebook"
+msgstr ""
+
+#: extension/services/prompts.js:35
+msgid "ler um arquivo"
+msgstr ""
+
+#: extension/services/prompts.js:36
+msgid "acessar uma página"
+msgstr ""
+
+#: extension/services/prompts.js:37
+msgid "pesquisar na web"
+msgstr ""
+
+#: extension/services/prompts.js:38 extension/services/prompts.js:39
+msgid "iniciar um subagente"
+msgstr ""
+
+#: extension/services/prompts.js:198
+msgid "Pergunta do agente"
+msgstr ""
+
+#: extension/services/prompts.js:222
+msgid "usar {tool}"
+msgstr ""
+
+#: extension/services/prompts.js:222
+msgid "uma ferramenta"
+msgstr ""
+
+#: extension/services/prompts.js:226
+msgid "Permitir"
+msgstr ""
+
+#: extension/services/prompts.js:229
+msgid "Sempre"
+msgstr ""
+
+#: extension/services/prompts.js:230
+msgid "Negar"
+msgstr ""
+
+#: extension/services/prompts.js:231
+msgid "Terminal"
+msgstr ""
+
+#: extension/services/prompts.js:238
+msgid "{agent} quer {action}"
+msgstr ""
+
+#: extension/services/prompts.js:239
+msgid "em {place}"
+msgstr ""
+
+#: extension/services/prompts.js:276
+msgid "várias opções"
+msgstr ""
+
+#: extension/services/prompts.js:282
+msgid "Responder no terminal"
+msgstr ""
+
+#: extension/services/sentinel.js:31
+msgid "o disco do sistema"
+msgstr ""
+
+#: extension/services/sentinel.js:33
+msgid "a pasta pessoal"
+msgstr ""
+
+#: extension/services/sentinel.js:302
+msgid "Processador a {temp}°C"
+msgstr ""
+
+#: extension/services/sentinel.js:303
+msgid ""
+"Está fervendo! Veja se a ventilação está livre ou feche o que estiver pesado."
+msgstr ""
+
+#: extension/services/sentinel.js:304 extension/services/sentinel.js:328
+#: extension/services/sentinel.js:363 extension/services/sentinel.js:367
+#: extension/services/sentinel.js:499
+msgid "Ver processos"
+msgstr ""
+
+#: extension/services/sentinel.js:309
+msgid "SSD a {temp}°C"
+msgstr ""
+
+#: extension/services/sentinel.js:310
+msgid "O SSD está quente; ele reduz a velocidade para se proteger."
+msgstr ""
+
+#: extension/services/sentinel.js:330 extension/services/sentinel.js:369
+msgid "Fechar {app}"
+msgstr ""
+
+#: extension/services/sentinel.js:333
+msgid "Memória em {pct}%"
+msgstr ""
+
+#: extension/services/sentinel.js:334
+msgid "{app} está usando {size}."
+msgstr ""
+
+#: extension/services/sentinel.js:335
+msgid "Restam {size}{swap}."
+msgstr ""
+
+#: extension/services/sentinel.js:337
+msgid ", swap {pct}%"
+msgstr ""
+
+#: extension/services/sentinel.js:346
+msgid "Disco quase cheio: {disk}"
+msgstr ""
+
+#: extension/services/sentinel.js:346
+msgid "Pouco espaço em {disk}"
+msgstr ""
+
+#: extension/services/sentinel.js:347
+msgid "Só {size} livres ({pct}%)."
+msgstr ""
+
+#: extension/services/sentinel.js:348
+msgid "Lixeira, cache e Downloads costumam ajudar."
+msgstr ""
+
+#: extension/services/sentinel.js:350
+msgid "Ver o que ocupa"
+msgstr ""
+
+#: extension/services/sentinel.js:351
+msgid "Esvaziar lixeira"
+msgstr ""
+
+#: extension/services/sentinel.js:361
+msgid "Processador em {pct}% há 2 minutos"
+msgstr ""
+
+#: extension/services/sentinel.js:362
+msgid "Vários processos dividindo o trabalho."
+msgstr ""
+
+#: extension/services/sentinel.js:372
+msgid "{app} está puxando o processador"
+msgstr ""
+
+#: extension/services/sentinel.js:373
+msgid "Usando {pct}% de um núcleo há uns 2 minutos (total {total}%)."
+msgstr ""
+
+#: extension/services/sentinel.js:391
+msgid "Serviço falhou: {unit}"
+msgstr ""
+
+#: extension/services/sentinel.js:392
+msgid "Um serviço da sua sessão parou com erro."
+msgstr ""
+
+#: extension/services/sentinel.js:392
+msgid "Um serviço do sistema parou com erro."
+msgstr ""
+
+#: extension/services/sentinel.js:393 extension/services/sentinel.js:498
+msgid "Ver log"
+msgstr ""
+
+#: extension/services/sentinel.js:453
+msgid "Lixeira esvaziada"
+msgstr ""
+
+#: extension/services/sentinel.js:459
+msgid "Enter para fechar"
+msgstr ""
+
+#: extension/services/sentinel.js:472
+msgid "RAM {pct}% ({used} de {total})"
+msgstr ""
+
+#: extension/services/sentinel.js:477
+msgid "{disk} {size} livres"
+msgstr ""
+
+#: extension/services/sentinel.js:477
+msgid "Disco"
+msgstr ""
+
+#: extension/services/sentinel.js:483
+msgid "{n} serviço com falha ({units})"
+msgid_plural "{n} serviços com falha ({units})"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/services/sentinel.js:491
+msgid "Tudo em ordem por aqui!"
+msgstr ""
+
+#: extension/services/sentinel.js:491
+msgid "Achei {n} coisa para olhar"
+msgid_plural "Achei {n} coisas para olhar"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/services/sentinel.js:493
+msgid "Processador em {pct}% agora."
+msgstr ""
+
+#: extension/services/timer.js:19 extension/tabs/timer.js:43
+msgid "Foco"
+msgstr ""
+
+#: extension/services/timer.js:235
+msgid "Timer concluído"
+msgstr ""
+
+#: extension/services/timer.js:242
+msgid "{timer} concluído"
+msgstr ""
+
+#: extension/tabs/ai.js:16
+msgid "Trabalhando"
+msgstr ""
+
+#: extension/tabs/ai.js:16
+msgid "Ocioso"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "dom"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "seg"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "ter"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "qua"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "qui"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "sex"
+msgstr ""
+
+#: extension/tabs/ai.js:17
+msgid "sáb"
+msgstr ""
+
+#: extension/tabs/ai.js:26
+msgid "renovado"
+msgstr ""
+
+#: extension/tabs/ai.js:34
+msgid "renova {day} {time}"
+msgstr ""
+
+#: extension/tabs/ai.js:63
+msgid "Atualizar uso"
+msgstr ""
+
+#: extension/tabs/ai.js:71 extension/tabs/ai.js:145
+msgid "Calculando uso…"
+msgstr ""
+
+#: extension/tabs/ai.js:94
+msgid "Limites do plano"
+msgstr ""
+
+#: extension/tabs/ai.js:102
+msgid "Agentes"
+msgstr ""
+
+#: extension/tabs/ai.js:104
+msgid "{n} ativo"
+msgid_plural "{n} ativos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/tabs/ai.js:105 extension/tabs/home.js:356
+msgid "{n} trabalhando"
+msgid_plural "{n} trabalhando"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/tabs/ai.js:111
+msgid "Nenhum agente rodando"
+msgstr ""
+
+#: extension/tabs/ai.js:112
+msgid "Claude Code aparece sozinho. Para outras IAs use a CLI island-agent."
+msgstr ""
+
+#: extension/tabs/ai.js:134
+msgid "Uso de tokens"
+msgstr ""
+
+#: extension/tabs/ai.js:138
+msgid "Não foi possível ler o uso"
+msgstr ""
+
+#: extension/tabs/ai.js:140
+msgid "Sem uso nos últimos 7 dias"
+msgstr ""
+
+#: extension/tabs/ai.js:144
+msgid "Uso atualizado {when} · local, nada sai do PC"
+msgstr ""
+
+#: extension/tabs/ai.js:144
+msgid "há {time}"
+msgstr ""
+
+#: extension/tabs/ai.js:156
+msgid "atualizado agora"
+msgstr ""
+
+#: extension/tabs/ai.js:156
+msgid "atualizado há {time}"
+msgstr ""
+
+#: extension/tabs/ai.js:170
+msgid "Limite atingido · {renews}"
+msgstr ""
+
+#: extension/tabs/ai.js:171
+msgid "Janela renovada desde a última leitura"
+msgstr ""
+
+#: extension/tabs/ai.js:178
+msgid "Dados de {source}: {hint}"
+msgstr ""
+
+#: extension/tabs/ai.js:189
+msgid "{n} sessão hoje"
+msgid_plural "{n} sessões hoje"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/tabs/ai.js:195
+msgid "tokens hoje"
+msgstr ""
+
+#: extension/tabs/ai.js:204
+msgid "Últimas 5 h"
+msgstr ""
+
+#: extension/tabs/ai.js:205
+msgid "7 dias"
+msgstr ""
+
+#: extension/tabs/ai.js:206
+msgid "Mensagens hoje"
+msgstr ""
+
+#: extension/tabs/ai.js:210
+msgid "entrada {input} · saída {output} · cache {cache}"
+msgstr ""
+
+#: extension/tabs/ai.js:218
+msgid "Custo estimado: — (sem preço de API para {models})"
+msgstr ""
+
+#: extension/tabs/ai.js:218
+msgid "estes modelos"
+msgstr ""
+
+#: extension/tabs/ai.js:219
+msgid "sem preço: {models}"
+msgstr ""
+
+#: extension/tabs/ai.js:237
+msgid "hoje: {projects}"
+msgstr ""
+
+#: extension/tabs/apps.js:37
+msgid "Nenhuma janela aberta"
+msgstr ""
+
+#: extension/tabs/clipboard.js:22
+msgid "Copiados recentemente"
+msgstr ""
+
+#: extension/tabs/clipboard.js:25
+msgid "Limpar tudo"
+msgstr ""
+
+#: extension/tabs/clipboard.js:40
+msgid "Histórico desligado"
+msgstr ""
+
+#: extension/tabs/clipboard.js:40
+msgid "Ligue em Personalizar Ilha → Atividades"
+msgstr ""
+
+#: extension/tabs/clipboard.js:44
+msgid "Nada copiado ainda"
+msgstr ""
+
+#: extension/tabs/clipboard.js:44
+msgid "Copie um texto, imagem ou arquivo e ele aparece aqui"
+msgstr ""
+
+#: extension/tabs/clipboard.js:71
+msgid "Abrir pasta"
+msgstr ""
+
+#: extension/tabs/clipboard.js:77
+msgid "Remover do histórico"
+msgstr ""
+
+#: extension/tabs/clipboard.js:90 extension/tabs/home.js:260
+msgid "Não foi possível abrir"
+msgstr ""
+
+#: extension/tabs/controls.js:33
+msgid "{name}: mais"
+msgstr ""
+
+#: extension/tabs/controls.js:84 extension/tabs/controls.js:112
+#: extension/tabs/controls.js:337
+msgid "Saída de áudio"
+msgstr ""
+
+#: extension/tabs/controls.js:87 extension/tabs/controls.js:350
+msgid "Microfone"
+msgstr ""
+
+#: extension/tabs/controls.js:90 extension/tabs/notifications.js:52
+msgid "Não perturbe"
+msgstr ""
+
+#: extension/tabs/controls.js:93
+msgid "Modo escuro"
+msgstr ""
+
+#: extension/tabs/controls.js:96
+msgid "Luz noturna"
+msgstr ""
+
+#: extension/tabs/controls.js:99 extension/views/expanded.js:77
+msgid "Energia"
+msgstr ""
+
+#: extension/tabs/controls.js:108 extension/tabs/controls.js:272
+#: extension/tabs/controls.js:274 extension/tabs/media.js:85
+msgid "Mudo"
+msgstr ""
+
+#: extension/tabs/controls.js:134
+msgid "Captura"
+msgstr ""
+
+#: extension/tabs/controls.js:135
+msgid "Ajustes"
+msgstr ""
+
+#: extension/tabs/controls.js:136
+msgid "Bloquear"
+msgstr ""
+
+#: extension/tabs/controls.js:137 extension/views/expanded.js:84
+msgid "Suspender"
+msgstr ""
+
+#: extension/tabs/controls.js:138 extension/views/expanded.js:83
+msgid "Reiniciar"
+msgstr ""
+
+#: extension/tabs/controls.js:139 extension/views/expanded.js:85
+msgid "Desligar"
+msgstr ""
+
+#: extension/tabs/controls.js:152
+msgid "Voltar"
+msgstr ""
+
+#: extension/tabs/controls.js:182
+msgid "{action} falhou"
+msgstr ""
+
+#: extension/tabs/controls.js:199
+msgid "Saiu com código {code}"
+msgstr ""
+
+#: extension/tabs/controls.js:211
+msgid "Configurações de Wi-Fi"
+msgstr ""
+
+#: extension/tabs/controls.js:213
+msgid "Configurações de Bluetooth"
+msgstr ""
+
+#: extension/tabs/controls.js:215
+msgid "Configurações de som"
+msgstr ""
+
+#: extension/tabs/controls.js:249 extension/tabs/controls.js:256
+msgid "Desligado"
+msgstr ""
+
+#: extension/tabs/controls.js:251 extension/tabs/controls.js:259
+#: extension/tabs/controls.js:266 extension/tabs/controls.js:277
+#: extension/tabs/controls.js:278 extension/tabs/home.js:219
+msgid "Indisponível"
+msgstr ""
+
+#: extension/tabs/controls.js:256
+msgid "{n} conectado"
+msgid_plural "{n} conectados"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/tabs/controls.js:256
+msgid "Ligado"
+msgstr ""
+
+#: extension/tabs/controls.js:261
+msgid "Ativado"
+msgstr ""
+
+#: extension/tabs/controls.js:272
+msgid "Nenhuma saída"
+msgstr ""
+
+#: extension/tabs/controls.js:274 extension/tabs/controls.js:361
+msgid "Nenhum microfone"
+msgstr ""
+
+#: extension/tabs/controls.js:293
+msgid "Redes Wi-Fi"
+msgstr ""
+
+#: extension/tabs/controls.js:296
+msgid "Sem adaptador Wi-Fi"
+msgstr ""
+
+#: extension/tabs/controls.js:298
+msgid "Wi-Fi desligado"
+msgstr ""
+
+#: extension/tabs/controls.js:308
+msgid "Conectado · toque para desconectar"
+msgstr ""
+
+#: extension/tabs/controls.js:308
+msgid "Salva"
+msgstr ""
+
+#: extension/tabs/controls.js:314
+msgid "Procurando redes…"
+msgstr ""
+
+#: extension/tabs/controls.js:317
+msgid "Dispositivos Bluetooth"
+msgstr ""
+
+#: extension/tabs/controls.js:320
+msgid "Bluetooth desligado"
+msgstr ""
+
+#: extension/tabs/controls.js:334
+msgid "Nenhum dispositivo pareado"
+msgstr ""
+
+#: extension/tabs/controls.js:334
+msgid "Pareie pelas Configurações."
+msgstr ""
+
+#: extension/tabs/controls.js:348
+msgid "Nenhuma saída de áudio"
+msgstr ""
+
+#: extension/tabs/home.js:55 extension/tabs/home.js:69
+msgid "Armazenamento"
+msgstr ""
+
+#: extension/tabs/home.js:84
+msgid "{used} usados · {free} livres · {size} · {mount} ({fs})"
+msgstr ""
+
+#: extension/tabs/home.js:122
+msgid "Memória"
+msgstr ""
+
+#: extension/tabs/home.js:137
+msgid "Arquivos recentes"
+msgstr ""
+
+#: extension/tabs/home.js:142
+msgid "Nota rápida"
+msgstr ""
+
+#: extension/tabs/home.js:143
+msgid "Anote algo…"
+msgstr ""
+
+#: extension/tabs/home.js:194
+msgid "Carregada"
+msgstr ""
+
+#: extension/tabs/home.js:219
+msgid "{free} livres de {size}"
+msgstr ""
+
+#: extension/tabs/home.js:250
+msgid "Nenhum arquivo recente"
+msgstr ""
+
+#: extension/tabs/home.js:321
+msgid "{n} núcleo"
+msgid_plural "{n} núcleos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/tabs/home.js:324
+msgid "{used} de {total} GB"
+msgstr ""
+
+#: extension/tabs/home.js:362
+msgid "semana {pct}%"
+msgstr ""
+
+#: extension/tabs/home.js:364
+msgid "{tokens} hoje"
+msgstr ""
+
+#: extension/tabs/home.js:375
+msgid "Parar gravação"
+msgstr ""
+
+#: extension/tabs/home.js:400
+msgid "Bandeja"
+msgstr ""
+
+#: extension/tabs/media.js:20
+msgid "Nada tocando"
+msgstr ""
+
+#: extension/tabs/media.js:20
+msgid "Abra o Spotify, um player ou um vídeo no navegador."
+msgstr ""
+
+#: extension/tabs/media.js:74
+msgid "Aleatório"
+msgstr ""
+
+#: extension/tabs/media.js:75 extension/tabs/media.js:132
+msgid "Anterior"
+msgstr ""
+
+#: extension/tabs/media.js:76
+msgid "Tocar/Pausar"
+msgstr ""
+
+#: extension/tabs/media.js:77 extension/tabs/media.js:133
+msgid "Próxima"
+msgstr ""
+
+#: extension/tabs/media.js:78
+msgid "Repetir"
+msgstr ""
+
+#: extension/tabs/media.js:92
+msgid "Abrir player"
+msgstr ""
+
+#: extension/tabs/media.js:132
+msgid "Voltar 10 segundos"
+msgstr ""
+
+#: extension/tabs/media.js:133
+msgid "Avançar 10 segundos"
+msgstr ""
+
+#: extension/tabs/notifications.js:48
+msgid "Calendário"
+msgstr ""
+
+#: extension/tabs/notifications.js:56
+msgid "Limpar"
+msgstr ""
+
+#: extension/tabs/notifications.js:80
+msgid "{n} notificação"
+msgid_plural "{n} notificações"
+msgstr[0] ""
+msgstr[1] ""
+
+#: extension/tabs/notifications.js:84
+msgid "Tudo em dia"
+msgstr ""
+
+#: extension/tabs/notifications.js:84
+msgid "Nenhuma notificação."
+msgstr ""
+
+#: extension/tabs/notifications.js:105
+msgid "Dispensar"
+msgstr ""
+
+#: extension/tabs/timer.js:33
+msgid "Menos 1 minuto"
+msgstr ""
+
+#: extension/tabs/timer.js:34 extension/tabs/timer.js:80
+msgid "Iniciar/Pausar"
+msgstr ""
+
+#: extension/tabs/timer.js:36
+msgid "Mais 1 minuto"
+msgstr ""
+
+#: extension/tabs/timer.js:37
+msgid "Zerar"
+msgstr ""
+
+#: extension/tabs/timer.js:38
+msgid "Novo timer (este continua na lista)"
+msgstr ""
+
+#: extension/tabs/timer.js:43
+msgid "Foco 25"
+msgstr ""
+
+#: extension/tabs/timer.js:44
+msgid "Pausa 5"
+msgstr ""
+
+#: extension/tabs/timer.js:44
+msgid "Pausa"
+msgstr ""
+
+#: extension/tabs/timer.js:60
+msgid "Cronômetro"
+msgstr ""
+
+#: extension/tabs/timer.js:63
+msgid "Iniciar/Pausar cronômetro"
+msgstr ""
+
+#: extension/tabs/timer.js:65
+msgid "Zerar cronômetro"
+msgstr ""
+
+#: extension/tabs/timer.js:81
+msgid "Remover timer"
+msgstr ""
+
+#: extension/tabs/timer.js:102
+msgid "Pausado"
+msgstr ""
+
+#: extension/tabs/timer.js:102
+msgid "Pronto"
+msgstr ""
+
+#: extension/views/expanded.js:25
+msgid "Tocando agora"
+msgstr ""
+
+#: extension/views/expanded.js:29
+msgid "Notificações e agenda"
+msgstr ""
+
+#: extension/views/toast.js:48
+msgid "Fechar"
+msgstr ""
+
+#: extension/views/toast.js:209 extension/views/toast.js:227
+msgid "Enviar"
+msgstr ""
+
+#: extension/wrappedPage.js:35
+msgid "Retrospectiva"
+msgstr ""
+
+#: extension/wrappedPage.js:39
+msgid "Sua história com o Claude"
+msgstr ""
+
+#: extension/wrappedPage.js:40
+msgid ""
+"Montada no seu computador a partir do histórico do Claude Code (~/.claude). "
+"Nada é enviado."
+msgstr ""
+
+#: extension/wrappedPage.js:55
+msgid "Abrir retrospectiva completa"
+msgstr ""
+
+#: extension/wrappedPage.js:55
+msgid "A história animada, com trilha sonora, no navegador"
+msgstr ""
+
+#: extension/wrappedPage.js:63
+msgid "Gerar / atualizar"
+msgstr ""
+
+#: extension/wrappedPage.js:63
+msgid "Lê o histórico de novo; leva até alguns minutos em históricos grandes"
+msgstr ""
+
+#: extension/wrappedPage.js:65 extension/wrappedPage.js:81
+msgid "Gerar"
+msgstr ""
+
+#: extension/wrappedPage.js:73
+msgid "Precisa do Node.js 18 ou mais novo (instale o pacote nodejs)"
+msgstr ""
+
+#: extension/wrappedPage.js:81
+msgid "Atualizar"
+msgstr ""
+
+#: extension/wrappedPage.js:84
+msgid "Ainda não existe. Clique em Gerar para montar a sua."
+msgstr ""
+
+#: extension/wrappedPage.js:93
+msgid "Não foi possível ler o resumo: {error}"
+msgstr ""
+
+#: extension/wrappedPage.js:115
+msgid "erro desconhecido"
+msgstr ""
+
+#: extension/wrappedPage.js:116 extension/wrappedPage.js:121
+msgid "Não foi possível gerar: {error}"
+msgstr ""
+
+#: extension/wrappedPage.js:118
+msgid "Retrospectiva pronta"
+msgstr ""

@@ -27,12 +27,25 @@ printf "[org/gnome/shell]\nenabled-extensions=['helper@island-dynamic-linux', '%
     > "$TMP/cfg/glib-2.0/settings/keyfile"
 
 if [ $# -eq 0 ]; then
-    set -- "$ROOT"/tests/shell/*.test.js
+    # the whole suite: one fresh shell per test, so no test sees state (activities,
+    # toasts, timers still running) left behind by another
+    cleanup
+    trap - EXIT
+    status=0
+    for t in "$ROOT"/tests/shell/*.test.js; do
+        bash "$0" "$t" || status=1
+    done
+    exit $status
 fi
 TESTS=()
 for t in "$@"; do TESTS+=("$(realpath "$t")"); done
 
-export XDG_DATA_HOME="$TMP/data" XDG_CONFIG_HOME="$TMP/cfg" XDG_RUNTIME_DIR="$TMP/run" XDG_CACHE_HOME="$TMP/cache" GSETTINGS_BACKEND=keyfile
+mkdir -p "$TMP/home"
+# a private HOME: no real agent sessions (~/.claude, ~/.codex) or notes leak into the tests
+export HOME="$TMP/home" XDG_DATA_HOME="$TMP/data" XDG_CONFIG_HOME="$TMP/cfg" XDG_RUNTIME_DIR="$TMP/run" XDG_CACHE_HOME="$TMP/cache" GSETTINGS_BACKEND=keyfile
+# the tests compare Portuguese text: the source language, shown for any 'pt'
+# locale. Pinned so a C/en machine (CI) doesn't get the English translation.
+export LANG=pt_BR.UTF-8 LANGUAGE=pt_BR
 export TMP UUID ROOT
 dbus-run-session -- bash -c '
     gnome-shell --headless --wayland --no-x11 --virtual-monitor 1600x900 >"$TMP/shell.log" 2>&1 &
@@ -48,11 +61,19 @@ dbus-run-session -- bash -c '
     fail=0
     for t in "$@"; do
         name=$(basename "$t")
+        eval_js "globalThis.__result = \"pendente\"" >/dev/null # never read a result left by the previous test
         out=$(eval_js "$(sed "s|@ROOT@|$ROOT|g" "$t")")
         wait_ms=$(sed -n "1s|^// wait: *\([0-9]*\).*|\1|p" "$t")
         if [ -n "$wait_ms" ]; then
-            sleep "$(awk "BEGIN{print $wait_ms/1000}")"
-            out=$(eval_js "globalThis.__result")
+            # wait for the test to finish (it sets __result), at most wait_ms + 20 s;
+            # a fixed sleep let a slow test run on into the next one
+            deadline=$(( $(date +%s%3N) + wait_ms + 20000 ))
+            while :; do
+                out=$(eval_js "globalThis.__result")
+                [ "$out" != "(true, '\''\"pendente\"'\'')" ] && break
+                [ "$(date +%s%3N)" -ge "$deadline" ] && break
+                sleep 0.2
+            done
         fi
         if [ "$out" = "(true, '\''\"ok\"'\'')" ]; then
             echo "PASS $name"

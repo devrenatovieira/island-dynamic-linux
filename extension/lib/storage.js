@@ -2,6 +2,8 @@
 // The device's storage: which mounts are real disks, what to call them and
 // how to print their sizes. Pure, so plain gjs can test it.
 
+import {_} from './i18n.js';
+
 const REAL_FS = new Set(['ext4', 'ext3', 'btrfs', 'xfs', 'f2fs', 'vfat', 'exfat', 'ntfs3', 'ntfs', 'zfs']);
 
 /**
@@ -26,11 +28,11 @@ export function parseMounts(text) {
 /** A friendly name for a mount point. */
 export function diskLabel(mount) {
     if (mount === '/')
-        return 'Sistema';
+        return _('Sistema');
     if (mount === '/home')
-        return 'Pessoal';
+        return _('Pessoal');
     if (mount === '/boot/efi' || mount === '/boot')
-        return mount === '/boot' ? 'Inicialização' : 'Inicialização (EFI)';
+        return mount === '/boot' ? _('Inicialização') : _('Inicialização (EFI)');
     return mount.split('/').filter(Boolean).pop() ?? mount;
 }
 

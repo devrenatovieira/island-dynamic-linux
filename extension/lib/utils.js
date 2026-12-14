@@ -9,6 +9,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {_} from './i18n.js';
 import {FAVICON_MAX, isFaviconImage} from './web.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
@@ -98,7 +99,7 @@ export function formatBytesRate(bps) {
 export function timeAgo(ms) {
     const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
     if (s < 45)
-        return 'agora';
+        return _('agora');
     if (s < 3600)
         return `${Math.round(s / 60)} min`;
     if (s < 86400)
@@ -201,6 +202,16 @@ export function launchDesktop(id, fallbackArgv = null) {
     }
     if (fallbackArgv)
         spawnDetached(fallbackArgv);
+}
+
+/** Open a file or folder URI with its default app; false when nothing could open it. */
+export function openUri(uri) {
+    try {
+        return Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
+    } catch (e) {
+        console.warn(`[ilha] não foi possível abrir ${uri}: ${e.message}`);
+        return false;
+    }
 }
 
 // ---------------------------------------------------------------- covers ---

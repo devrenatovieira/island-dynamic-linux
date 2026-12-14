@@ -5,14 +5,17 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {costLine, estimateCost} from '../lib/aicost.js';
+import {_, fmt, ngettext} from '../lib/i18n.js';
+import {windowLabel} from '../lib/usagealerts.js';
 import {formatTokens, label, timeAgo} from '../lib/utils.js';
 import {BarChart, iconButton, LevelBar, PulseDot, Sparkle} from '../lib/widgets.js';
 import {TOOLS} from '../services/ai.js';
 import {card, emptyState, listRow, scroll, section} from './common.js';
 
-const STATE_LABEL = {busy: 'Trabalhando', waiting: 'Aguardando você', idle: 'Ocioso'};
-const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const WEEKDAY_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const STATE_LABEL = {busy: _('Trabalhando'), waiting: _('Aguardando você'), idle: _('Ocioso')};
+const WEEKDAY_SHORT = [_('dom'), _('seg'), _('ter'), _('qua'), _('qui'), _('sex'), _('sáb')];
+const WEEKDAY = WEEKDAY_SHORT.map(d => d[0].toUpperCase()); // D S T Q Q S S
 
 /** "renova em 2 h 14 min" / "renova sáb 09:00" (resetsAt in epoch seconds). */
 export function resetText(resetsAt) {
@@ -20,15 +23,15 @@ export function resetText(resetsAt) {
         return '';
     const secs = resetsAt - Math.floor(Date.now() / 1000);
     if (secs <= 0)
-        return 'renovado';
+        return _('renovado');
     if (secs < 3600)
-        return `renova em ${Math.max(1, Math.round(secs / 60))} min`;
+        return fmt(_('renova em {m} min'), {m: Math.max(1, Math.round(secs / 60))});
     if (secs < 86400) {
         const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60);
-        return `renova em ${h} h${m ? ` ${m} min` : ''}`;
+        return m ? fmt(_('renova em {h} h {m} min'), {h, m}) : fmt(_('renova em {h} h'), {h});
     }
     const d = GLib.DateTime.new_from_unix_local(resetsAt);
-    return `renova ${WEEKDAY_SHORT[d.get_day_of_week() % 7]} ${d.format('%H:%M')}`;
+    return fmt(_('renova {day} {time}'), {day: WEEKDAY_SHORT[d.get_day_of_week() % 7], time: d.format('%H:%M')});
 }
 
 export function limitColor(pct) {
@@ -57,7 +60,7 @@ export class AiTab {
         const footer = new St.BoxLayout({style_class: 'dil-ai-footer'});
         this._updated = label('', 'dil-dim-label', {xExpand: true});
         footer.add_child(this._updated);
-        this._refresh = iconButton('view-refresh-symbolic', {size: 14, onClick: () => this._ai.refreshUsage(), accessibleName: 'Atualizar uso'});
+        this._refresh = iconButton('view-refresh-symbolic', {size: 14, onClick: () => this._ai.refreshUsage(), accessibleName: _('Atualizar uso')});
         footer.add_child(this._refresh);
         this.actor.add_child(footer);
 
@@ -65,7 +68,7 @@ export class AiTab {
             'changed', () => this._syncSoon(),
             'usage', () => this._sync(),
             'usage-loading', () => {
-                this._updated.text = 'Calculando uso…';
+                this._updated.text = _('Calculando uso…');
             },
             this);
     }
@@ -88,7 +91,7 @@ export class AiTab {
         const limits = Object.entries(this._ai.usage?.limits ?? {})
             .filter(([id, l]) => l.windows?.length && (id === 'claude' || l.windows.some(w => w.percent !== null)));
         if (limits.length) {
-            this._content.add_child(section('Limites do plano'));
+            this._content.add_child(section(_('Limites do plano')));
             for (const [id, l] of limits)
                 this._content.add_child(this._limitsCard(id, l));
         }
@@ -96,14 +99,17 @@ export class AiTab {
         // ---- live agents
         const sessions = this._ai.sessions;
         const head = new St.BoxLayout({style_class: 'dil-ai-section-head'});
-        head.add_child(section('Agentes'));
+        head.add_child(section(_('Agentes')));
         const busy = this._ai.busyCount, waiting = this._ai.waitingCount;
-        head.add_child(label(sessions.length ? `${sessions.length} ativo${sessions.length > 1 ? 's' : ''}${busy ? ` · ${busy} trabalhando` : ''}${waiting ? ` · ${waiting} aguardando` : ''}` : '', 'dil-dim-label', {xExpand: true}));
+        const active = fmt(ngettext('{n} ativo', '{n} ativos', sessions.length), {n: sessions.length});
+        const busyText = busy ? ` · ${fmt(ngettext('{n} trabalhando', '{n} trabalhando', busy), {n: busy})}` : '';
+        const waitingText = waiting ? ` · ${fmt(ngettext('{n} aguardando', '{n} aguardando', waiting), {n: waiting})}` : '';
+        head.add_child(label(sessions.length ? `${active}${busyText}${waitingText}` : '', 'dil-dim-label', {xExpand: true}));
         this._content.add_child(head);
 
         if (!sessions.length) {
-            this._content.add_child(emptyState('system-run-symbolic', 'Nenhum agente rodando',
-                'Claude Code aparece sozinho. Para outras IAs use a CLI island-agent.'));
+            this._content.add_child(emptyState('system-run-symbolic', _('Nenhum agente rodando'),
+                _('Claude Code aparece sozinho. Para outras IAs use a CLI island-agent.')));
         }
         for (const s of sessions.slice(0, 8)) {
             const tool = TOOLS[s.tool] ?? TOOLS.other;
@@ -125,16 +131,18 @@ export class AiTab {
         const usage = this._ai.usage;
         const tools = (usage?.tools ?? []).filter(t => t.week.total > 0 || t.today.total > 0);
         if (tools.length)
-            this._content.add_child(section('Uso de tokens'));
+            this._content.add_child(section(_('Uso de tokens')));
         for (const t of tools)
             this._content.add_child(this._usageCard(t));
         if (!usage && this._ai.usageError) {
-            this._content.add_child(emptyState('dialog-warning-symbolic', 'Não foi possível ler o uso', this._ai.usageError));
+            this._content.add_child(emptyState('dialog-warning-symbolic', _('Não foi possível ler o uso'), this._ai.usageError));
         } else if (usage && !tools.length) {
-            this._content.add_child(emptyState('document-open-recent-symbolic', 'Sem uso nos últimos 7 dias'));
+            this._content.add_child(emptyState('document-open-recent-symbolic', _('Sem uso nos últimos 7 dias')));
         }
 
-        this._updated.text = this._ai.usageAt ? `Uso atualizado ${timeAgo(this._ai.usageAt) === 'agora' ? 'agora' : `há ${timeAgo(this._ai.usageAt)}`} · local, nada sai do PC` : 'Calculando uso…';
+        this._updated.text = this._ai.usageAt
+            ? fmt(_('Uso atualizado {when} · local, nada sai do PC'), {when: timeAgo(this._ai.usageAt) === _('agora') ? _('agora') : fmt(_('há {time}'), {time: timeAgo(this._ai.usageAt)})})
+            : _('Calculando uso…');
         this._island.relayout();
     }
 
@@ -145,11 +153,11 @@ export class AiTab {
         top.add_child(new Sparkle({size: 16, color, animate: false}));
         top.add_child(label(l.name, 'dil-usage-name', {xExpand: true}));
         const age = l.fetched ? timeAgo(l.fetched * 1000) : null;
-        top.add_child(label(age ? (age === 'agora' ? 'atualizado agora' : `atualizado há ${age}`) : '', 'dil-dim-label', {ellipsize: false}));
+        top.add_child(label(age ? (age === _('agora') ? _('atualizado agora') : fmt(_('atualizado há {time}'), {time: age})) : '', 'dil-dim-label', {ellipsize: false}));
         c.add_child(top);
         for (const w of l.windows) {
             const row = new St.BoxLayout({style_class: 'dil-limit-row'});
-            row.add_child(label(w.label, 'dil-limit-label', {ellipsize: false}));
+            row.add_child(label(windowLabel(w.label), 'dil-limit-label', {ellipsize: false}));
             const pct = w.percent;
             const bar = new LevelBar({width: 150, height: 7, color: pct === null ? '#ffffff' : limitColor(pct), value: pct === null ? 0 : pct / 100});
             row.add_child(bar);
@@ -159,15 +167,15 @@ export class AiTab {
             row.add_child(value);
             c.add_child(row);
             const sub = w.blocked
-                ? `Limite atingido · ${resetText(w.resets_at)}`
-                : w.renewed ? 'Janela renovada desde a última leitura' : resetText(w.resets_at);
+                ? fmt(_('Limite atingido · {renews}'), {renews: resetText(w.resets_at)})
+                : w.renewed ? _('Janela renovada desde a última leitura') : resetText(w.resets_at);
             if (sub)
                 c.add_child(label(sub, 'dil-limit-sub'));
         }
         // stale data says so, with how to refresh it
         const stale = l.fetched && Date.now() / 1000 - l.fetched > 3 * 3600;
         if (stale && l.hint)
-            c.add_child(label(`Dados de ${l.source}: ${l.hint}`, 'dil-dim-label', {lines: 2}));
+            c.add_child(label(fmt(_('Dados de {source}: {hint}'), {source: l.source, hint: l.hint}), 'dil-dim-label', {lines: 2}));
         return c;
     }
 
@@ -178,13 +186,13 @@ export class AiTab {
         const top = new St.BoxLayout({style_class: 'dil-usage-top'});
         top.add_child(new Sparkle({size: 16, color, animate: false}));
         top.add_child(label(t.name, 'dil-usage-name', {xExpand: true}));
-        top.add_child(label(`${t.sessions_today} sess${t.sessions_today === 1 ? 'ão' : 'ões'} hoje`, 'dil-dim-label', {ellipsize: false}));
+        top.add_child(label(fmt(ngettext('{n} sessão hoje', '{n} sessões hoje', t.sessions_today), {n: t.sessions_today}), 'dil-dim-label', {ellipsize: false}));
         c.add_child(top);
 
         const nums = new St.BoxLayout({style_class: 'dil-usage-nums'});
         const big = new St.BoxLayout({vertical: true, x_expand: true});
         big.add_child(label(formatTokens(t.today.total), 'dil-usage-big', {ellipsize: false}));
-        big.add_child(label('tokens hoje', 'dil-dim-label'));
+        big.add_child(label(_('tokens hoje'), 'dil-dim-label'));
         nums.add_child(big);
         const side = new St.BoxLayout({vertical: true, style_class: 'dil-usage-side'});
         const kv = (k, v) => {
@@ -193,14 +201,24 @@ export class AiTab {
             r.add_child(label(v, 'dil-usage-v', {ellipsize: false}));
             side.add_child(r);
         };
-        kv('Últimas 5 h', formatTokens(t.window5h.total));
-        kv('7 dias', formatTokens(t.week.total));
-        kv('Mensagens hoje', String(t.today.messages));
+        kv(_('Últimas 5 h'), formatTokens(t.window5h.total));
+        kv(_('7 dias'), formatTokens(t.week.total));
+        kv(_('Mensagens hoje'), String(t.today.messages));
         nums.add_child(side);
         c.add_child(nums);
 
-        const split = label(`entrada ${formatTokens(t.today.input)} · saída ${formatTokens(t.today.output)} · cache ${formatTokens(t.today.cache_read + t.today.cache_write)}`, 'dil-usage-split');
+        const split = label(fmt(_('entrada {input} · saída {output} · cache {cache}'), {input: formatTokens(t.today.input), output: formatTokens(t.today.output), cache: formatTokens(t.today.cache_read + t.today.cache_write)}), 'dil-usage-split');
         c.add_child(split);
+
+        // what today would cost at API list prices (an estimate; plans bill differently)
+        if (this._island.settings.get_boolean('ai-cost') && t.today?.total > 0 && Array.isArray(t.today_models)) {
+            const est = estimateCost(t.today_models);
+            const names = est.unknown.slice(0, 2).join(', ');
+            const text = est.usd === null
+                ? fmt(_('Custo estimado: — (sem preço de API para {models})'), {models: names || _('estes modelos')})
+                : `${costLine(est)}${names ? ` · ${fmt(_('sem preço: {models}'), {models: names})}` : ''}`;
+            c.add_child(label(text, 'dil-usage-cost'));
+        }
 
         const chart = new BarChart({width: 380, height: 40, color, values: t.days.map(d => d.total)});
         c.add_child(chart);
@@ -216,7 +234,7 @@ export class AiTab {
         if (t.models?.length)
             extra.push(t.models.slice(0, 2).map(m => `${m.name.replace(/^claude-/, '')} ${formatTokens(m.total)}`).join(', '));
         if (t.projects?.length)
-            extra.push(`hoje: ${t.projects.slice(0, 2).map(p => p.name).join(', ')}`);
+            extra.push(fmt(_('hoje: {projects}'), {projects: t.projects.slice(0, 2).map(p => p.name).join(', ')}));
         if (extra.length)
             c.add_child(label(extra.join('  ·  '), 'dil-dim-label'));
         return c;

@@ -14,6 +14,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {_, fmt} from '../lib/i18n.js';
+import {queueLabel} from '../lib/promptqueue.js';
 import {focusProcessWindow, listDir, readText} from '../lib/utils.js';
 import {TOOLS} from './ai.js';
 
@@ -25,16 +27,16 @@ const PIDFILE = GLib.build_filenamev([BASE, 'island.pid']);
 const encoder = new TextEncoder();
 
 const TOOL_VERB = {
-    Bash: 'executar um comando',
-    Edit: 'editar um arquivo',
-    MultiEdit: 'editar um arquivo',
-    Write: 'criar um arquivo',
-    NotebookEdit: 'editar um notebook',
-    Read: 'ler um arquivo',
-    WebFetch: 'acessar uma página',
-    WebSearch: 'pesquisar na web',
-    Task: 'iniciar um subagente',
-    Agent: 'iniciar um subagente',
+    Bash: _('executar um comando'),
+    Edit: _('editar um arquivo'),
+    MultiEdit: _('editar um arquivo'),
+    Write: _('criar um arquivo'),
+    NotebookEdit: _('editar um notebook'),
+    Read: _('ler um arquivo'),
+    WebFetch: _('acessar uma página'),
+    WebSearch: _('pesquisar na web'),
+    Task: _('iniciar um subagente'),
+    Agent: _('iniciar um subagente'),
 };
 
 function basename(p) {
@@ -151,6 +153,22 @@ export class PromptService {
             this._island.removeToast(tid);
         if (deleteFile)
             this._delete(GLib.build_filenamev([PROMPTS, `${id}.json`]));
+        this._syncQueue();
+    }
+
+    /** Several requests waiting: each toast says "1 de N"; the next shows once one is answered. */
+    _syncQueue() {
+        const pending = [...this._known.values()];
+        pending.forEach((p, i) => {
+            const t = p._toast;
+            if (!t)
+                return;
+            const subtitle = [t._baseSubtitle, queueLabel(i, pending.length)].filter(Boolean).join(' · ');
+            if (subtitle === t.subtitle)
+                return;
+            t.subtitle = subtitle;
+            this._island.refreshToast(t);
+        });
     }
 
     _delete(path) {
@@ -177,12 +195,20 @@ export class PromptService {
     _present(p) {
         p._toastIds = [];
         try {
-            global.display.get_sound_player().play_from_theme('dialog-question', 'Pergunta do agente', null);
+            global.display.get_sound_player().play_from_theme('dialog-question', _('Pergunta do agente'), null);
         } catch {}
         if (p.kind === 'question' && Array.isArray(p.questions) && p.questions.length)
             this._askQuestion(p, 0, {});
         else
             this._askPermission(p);
+        this._syncQueue();
+    }
+
+    /** Show `t` for prompt `p`, remembering it so the queue position can be added later. */
+    _show(p, t) {
+        t._baseSubtitle = t.subtitle;
+        p._toast = t;
+        this._island.toast(t);
     }
 
     _who(p) {
@@ -193,24 +219,24 @@ export class PromptService {
 
     _askPermission(p) {
         const {tool, name, where} = this._who(p);
-        const verb = TOOL_VERB[p.tool_name] ?? `usar ${p.tool_name ?? 'uma ferramenta'}`;
+        const verb = TOOL_VERB[p.tool_name] ?? fmt(_('usar {tool}'), {tool: p.tool_name ?? _('uma ferramenta')});
         const id = `prompt-${p.id}`;
         p._toastIds.push(id);
         const actions = [
-            {label: 'Permitir', style: 'primary', onClick: () => this._respond(p, {decision: 'allow'})},
+            {label: _('Permitir'), style: 'primary', onClick: () => this._respond(p, {decision: 'allow'})},
         ];
         if (p.can_always)
-            actions.push({label: 'Sempre', onClick: () => this._respond(p, {decision: 'always'})});
-        actions.push({label: 'Negar', style: 'danger', onClick: () => this._respond(p, {decision: 'deny'})});
-        actions.push({label: 'Terminal', onClick: () => this._toTerminal(p)});
-        this._island.toast({
+            actions.push({label: _('Sempre'), onClick: () => this._respond(p, {decision: 'always'})});
+        actions.push({label: _('Negar'), style: 'danger', onClick: () => this._respond(p, {decision: 'deny'})});
+        actions.push({label: _('Terminal'), onClick: () => this._toTerminal(p)});
+        this._show(p, {
             id,
             kind: 'banner',
             sticky: true,
             icon: 'dialog-question-symbolic',
             accent: tool.color,
-            title: `${name} quer ${verb}`,
-            subtitle: where ? `em ${where}` : '',
+            title: fmt(_('{agent} quer {action}'), {agent: name, action: verb}),
+            subtitle: where ? fmt(_('em {place}'), {place: where}) : '',
             detail: describe(p.tool_name, p.tool_input).slice(0, 600),
             actions,
             onClose: () => this._toTerminal(p),
@@ -229,7 +255,10 @@ export class PromptService {
             if (index + 1 < total) {
                 // keep the hook waiting and move to the next question
                 GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    if (!this._known.has(p.id))
+                        return GLib.SOURCE_REMOVE; // answered elsewhere meanwhile
                     this._askQuestion(p, index + 1, answers);
+                    this._syncQueue();
                     return GLib.SOURCE_REMOVE;
                 });
             } else {
@@ -237,20 +266,20 @@ export class PromptService {
             }
             return false;
         };
-        this._island.toast({
+        this._show(p, {
             id,
             kind: 'banner',
             sticky: true,
             icon: 'dialog-question-symbolic',
             accent: tool.color,
             title: q.question,
-            subtitle: `${name}${where ? ` · ${where}` : ''}${total > 1 ? ` · ${index + 1}/${total}` : ''}${q.multiSelect ? ' · várias opções' : ''}`,
+            subtitle: `${name}${where ? ` · ${where}` : ''}${total > 1 ? ` · ${index + 1}/${total}` : ''}${q.multiSelect ? ` · ${_('várias opções')}` : ''}`,
             choices: {
                 options: (q.options ?? []).map(o => ({label: o.label, description: o.description})),
                 multi: Boolean(q.multiSelect),
                 onSubmit: next,
             },
-            actions: [{label: 'Responder no terminal', onClick: () => this._toTerminal(p)}],
+            actions: [{label: _('Responder no terminal'), onClick: () => this._toTerminal(p)}],
             onClose: () => this._toTerminal(p),
             tab: 'ai',
         });

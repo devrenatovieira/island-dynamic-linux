@@ -3,12 +3,16 @@
 // session actions.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {normalizeActions} from '../lib/quickactions.js';
+import {_, fmt, ngettext} from '../lib/i18n.js';
 import {label, makeIcon} from '../lib/utils.js';
 import {iconButton, setButtonIcon} from '../lib/widgets.js';
 import {PROFILE_ICON, PROFILE_LABEL} from '../services/power.js';
-import {emptyState, listRow, scroll, setSliderValue, slider} from './common.js';
+import {emptyState, listRow, pill, scroll, setSliderValue, slider} from './common.js';
 
 function tile({icon, title, onToggle, onMore = null}) {
     const box = new St.BoxLayout({style_class: 'dil-tile-content', x_expand: true});
@@ -26,7 +30,7 @@ function tile({icon, title, onToggle, onMore = null}) {
     outer.add_child(button);
     let more = null;
     if (onMore) {
-        more = iconButton('go-next-symbolic', {size: 14, styleClass: 'dil-tile-more', onClick: onMore, accessibleName: `${title}: mais`});
+        more = iconButton('go-next-symbolic', {size: 14, styleClass: 'dil-tile-more', onClick: onMore, accessibleName: fmt(_('{name}: mais'), {name: title})});
         outer.add_child(more);
     }
     return {
@@ -70,29 +74,29 @@ export class ControlsTab {
                     s.network.wifiEnabled = !s.network.wifiEnabled;
             },
             onMore: () => this._openSub('wifi')});
-        this._bt = tile({icon: 'bluetooth-active-symbolic', title: 'Bluetooth',
+        this._bt = tile({icon: 'bluetooth-active-symbolic', title: _('Bluetooth'),
             onToggle: () => {
                 if (s.bluetooth)
                     s.bluetooth.powered = !s.bluetooth.powered;
             },
             onMore: () => this._openSub('bt')});
         // right under Wi-Fi and Bluetooth: where the sound goes and which mic listens
-        this._out = tile({icon: 'audio-speakers-symbolic', title: 'Saída de áudio',
+        this._out = tile({icon: 'audio-speakers-symbolic', title: _('Saída de áudio'),
             onToggle: () => s.audio?.toggleMute(),
             onMore: () => this._openSub('audio')});
-        this._mic = tile({icon: 'audio-input-microphone-symbolic', title: 'Microfone',
+        this._mic = tile({icon: 'audio-input-microphone-symbolic', title: _('Microfone'),
             onToggle: () => s.audio?.toggleMicMute(),
             onMore: () => this._openSub('mic')});
-        this._dnd = tile({icon: 'notifications-disabled-symbolic', title: 'Não perturbe', onToggle: () => {
+        this._dnd = tile({icon: 'notifications-disabled-symbolic', title: _('Não perturbe'), onToggle: () => {
             s.system.dnd = !s.system.dnd;
         }});
-        this._dark = tile({icon: 'weather-clear-night-symbolic', title: 'Modo escuro', onToggle: () => {
+        this._dark = tile({icon: 'weather-clear-night-symbolic', title: _('Modo escuro'), onToggle: () => {
             s.system.dark = !s.system.dark;
         }});
-        this._night = tile({icon: 'night-light-symbolic', title: 'Luz noturna', onToggle: () => {
+        this._night = tile({icon: 'night-light-symbolic', title: _('Luz noturna'), onToggle: () => {
             s.system.nightLight = !s.system.nightLight;
         }});
-        this._profile = tile({icon: 'power-profile-balanced-symbolic', title: 'Energia', onToggle: () => s.power?.cycleProfile()});
+        this._profile = tile({icon: 'power-profile-balanced-symbolic', title: _('Energia'), onToggle: () => s.power?.cycleProfile()});
         this._grid = gl;
         this._layoutTiles();
         island.settings.connectObject('changed::controls-audio-tiles', () => this._layoutTiles(), this);
@@ -101,11 +105,11 @@ export class ControlsTab {
         // sliders
         const sliders = new St.BoxLayout({vertical: true, style_class: 'dil-card dil-sliders'});
         const volRow = new St.BoxLayout({style_class: 'dil-slider-row'});
-        this._volIcon = iconButton('audio-volume-high-symbolic', {size: 16, onClick: () => s.audio?.toggleMute(), accessibleName: 'Mudo'});
+        this._volIcon = iconButton('audio-volume-high-symbolic', {size: 16, onClick: () => s.audio?.toggleMute(), accessibleName: _('Mudo')});
         this._vol = slider(island, s.audio?.volume ?? 0, v => s.audio?.setVolume(v));
         volRow.add_child(this._volIcon);
         volRow.add_child(this._vol);
-        volRow.add_child(iconButton('audio-speakers-symbolic', {size: 15, onClick: () => this._openSub('audio'), accessibleName: 'Saída de áudio'}));
+        volRow.add_child(iconButton('audio-speakers-symbolic', {size: 15, onClick: () => this._openSub('audio'), accessibleName: _('Saída de áudio')}));
         sliders.add_child(volRow);
         this._brightRow = new St.BoxLayout({style_class: 'dil-slider-row'});
         this._brightRow.add_child(makeIcon('display-brightness-symbolic', 16, 'dil-slider-icon'));
@@ -127,18 +131,25 @@ export class ControlsTab {
             b.connect('clicked', () => fn());
             actions.add_child(b);
         };
-        act('applets-screenshooter-symbolic', 'Captura', () => s.system.screenshot());
-        act('org.gnome.Settings-symbolic', 'Ajustes', () => s.system.openSettings());
-        act('system-lock-screen-symbolic', 'Bloquear', () => s.system.lock());
-        act('weather-clear-night-symbolic', 'Suspender', () => s.system.suspend());
-        act('system-reboot-symbolic', 'Reiniciar', () => s.system.reboot());
-        act('system-shutdown-symbolic', 'Desligar', () => s.system.powerOff());
+        act('applets-screenshooter-symbolic', _('Captura'), () => s.system.screenshot());
+        act('org.gnome.Settings-symbolic', _('Ajustes'), () => s.system.openSettings());
+        act('system-lock-screen-symbolic', _('Bloquear'), () => s.system.lock());
+        act('weather-clear-night-symbolic', _('Suspender'), () => s.system.suspend());
+        act('system-reboot-symbolic', _('Reiniciar'), () => s.system.reboot());
+        act('system-shutdown-symbolic', _('Desligar'), () => s.system.powerOff());
         this._main.add_child(actions);
+
+        // the user's own quick actions (Personalizar Ilha → Ações rápidas)
+        this._quick = new St.BoxLayout({style_class: 'dil-quick-actions', x_align: Clutter.ActorAlign.CENTER});
+        this._main.add_child(this._quick);
+        this._quickCancel = new Gio.Cancellable();
+        this._buildQuickActions();
+        island.settings.connectObject('changed::quick-actions', () => this._buildQuickActions(), this);
 
         // ---- sub page
         this._sub = new St.BoxLayout({vertical: true, visible: false});
         const subHead = new St.BoxLayout({style_class: 'dil-sub-head'});
-        subHead.add_child(iconButton('go-previous-symbolic', {size: 15, onClick: () => this._closeSub(), accessibleName: 'Voltar'}));
+        subHead.add_child(iconButton('go-previous-symbolic', {size: 15, onClick: () => this._closeSub(), accessibleName: _('Voltar')}));
         this._subTitle = label('', 'dil-sub-title', {xExpand: true});
         subHead.add_child(this._subTitle);
         this._subAction = new St.Bin();
@@ -156,6 +167,40 @@ export class ControlsTab {
         s.power?.connectObject('changed', () => this._sync(), this);
     }
 
+    _buildQuickActions() {
+        this._quick.destroy_all_children();
+        const actions = normalizeActions(this._island.settings.get_value('quick-actions').deepUnpack());
+        for (const a of actions)
+            this._quick.add_child(pill(a.name, {icon: a.icon, onClick: () => this._runQuickAction(a)}));
+        this._quick.visible = actions.length > 0;
+        if (this._shown)
+            this._island.relayout();
+    }
+
+    /** Runs the user's own command with sh -c, detached; a failure shows up as a toast. */
+    _runQuickAction(a) {
+        const fail = subtitle => this._island.toast({kind: 'banner', icon: 'dialog-warning-symbolic', title: fmt(_('{action} falhou'), {action: a.name}), subtitle, accent: '#ff453a'});
+        let proc;
+        try {
+            const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE});
+            launcher.set_cwd(GLib.get_home_dir());
+            proc = launcher.spawnv(['sh', '-c', a.command]);
+        } catch (e) {
+            fail(e.message);
+            return;
+        }
+        this._island.collapse();
+        const cancel = this._quickCancel;
+        proc.wait_check_async(cancel, (p, res) => {
+            try {
+                p.wait_check_finish(res);
+            } catch (e) {
+                if (!cancel.is_cancelled())
+                    fail(p.get_if_exited() ? fmt(_('Saiu com código {code}'), {code: p.get_exit_status()}) : e.message);
+            }
+        });
+    }
+
     _openSub(kind) {
         this._subKind = kind;
         this._main.hide();
@@ -163,11 +208,11 @@ export class ControlsTab {
         this._subAction.child?.destroy();
         if (kind === 'wifi') {
             this._s.network?.scan();
-            this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('wifi'), accessibleName: 'Configurações de Wi-Fi'}));
+            this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('wifi'), accessibleName: _('Configurações de Wi-Fi')}));
         } else if (kind === 'bt') {
-            this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('bluetooth'), accessibleName: 'Configurações de Bluetooth'}));
+            this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('bluetooth'), accessibleName: _('Configurações de Bluetooth')}));
         } else if (kind === 'audio' || kind === 'mic') {
-            this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('sound'), accessibleName: 'Configurações de som'}));
+            this._subAction.set_child(iconButton('emblem-system-symbolic', {size: 14, onClick: () => this._s.system.openSettings('sound'), accessibleName: _('Configurações de som')}));
         }
         this._sync();
         this._island.relayout();
@@ -201,36 +246,36 @@ export class ControlsTab {
         const net = s.network;
         if (net?.ready) {
             const wifiOn = net.wifiEnabled;
-            this._wifi.set(wifiOn, wifiOn ? net.primaryName ?? 'Desconectado' : 'Desligado', net.icon);
+            this._wifi.set(wifiOn, wifiOn ? net.primaryName ?? _('Desconectado') : _('Desligado'), net.icon);
         } else {
-            this._wifi.set(false, 'Indisponível');
+            this._wifi.set(false, _('Indisponível'));
         }
         const bt = s.bluetooth;
         if (bt?.available) {
             const n = bt.connectedCount;
-            this._bt.set(bt.powered, bt.powered ? (n ? `${n} conectado${n > 1 ? 's' : ''}` : 'Ligado') : 'Desligado',
+            this._bt.set(bt.powered, bt.powered ? (n ? fmt(ngettext('{n} conectado', '{n} conectados', n), {n}) : _('Ligado')) : _('Desligado'),
                 bt.powered ? 'bluetooth-active-symbolic' : 'bluetooth-disabled-symbolic');
         } else {
-            this._bt.set(false, 'Indisponível');
+            this._bt.set(false, _('Indisponível'));
         }
-        this._dnd.set(s.system.dnd, s.system.dnd ? 'Ativado' : '');
+        this._dnd.set(s.system.dnd, s.system.dnd ? _('Ativado') : '');
         this._dark.set(s.system.dark, '');
         this._night.set(s.system.nightLight, '');
         this._night.actor.visible = s.system.hasNightLight;
         const prof = s.power?.profile;
-        this._profile.set(prof === 'performance', prof ? PROFILE_LABEL[prof] : 'Indisponível', prof ? PROFILE_ICON[prof] : null);
+        this._profile.set(prof === 'performance', prof ? PROFILE_LABEL[prof] : _('Indisponível'), prof ? PROFILE_ICON[prof] : null);
 
         if (s.audio) {
             setSliderValue(this._vol, s.audio.volume);
             setButtonIcon(this._volIcon, s.audio.icon);
             const out = s.audio.outputName;
-            this._out.set(Boolean(out) && !s.audio.muted, out ? `${s.audio.muted ? 'Mudo · ' : ''}${out}` : 'Nenhuma saída', s.audio.icon);
+            this._out.set(Boolean(out) && !s.audio.muted, out ? `${s.audio.muted ? `${_('Mudo')} · ` : ''}${out}` : _('Nenhuma saída'), s.audio.icon);
             const mic = s.audio.inputName;
-            this._mic.set(s.audio.hasInput && !s.audio.micMuted, mic ? `${s.audio.micMuted ? 'Mudo · ' : ''}${mic}` : 'Nenhum microfone',
+            this._mic.set(s.audio.hasInput && !s.audio.micMuted, mic ? `${s.audio.micMuted ? `${_('Mudo')} · ` : ''}${mic}` : _('Nenhum microfone'),
                 s.audio.hasInput && !s.audio.micMuted ? 'audio-input-microphone-symbolic' : 'microphone-disabled-symbolic');
         } else {
-            this._out.set(false, 'Indisponível');
-            this._mic.set(false, 'Indisponível');
+            this._out.set(false, _('Indisponível'));
+            this._mic.set(false, _('Indisponível'));
         }
         this._brightRow.visible = s.system.hasBrightness;
         if (s.system.hasBrightness)
@@ -245,12 +290,12 @@ export class ControlsTab {
         this._list.destroy_all_children();
         const check = () => makeIcon('object-select-symbolic', 15, 'dil-check');
         if (this._subKind === 'wifi') {
-            this._subTitle.text = 'Redes Wi-Fi';
+            this._subTitle.text = _('Redes Wi-Fi');
             const net = s.network;
             if (!net?.wifiDevice) {
-                this._list.add_child(emptyState('network-wireless-disabled-symbolic', 'Sem adaptador Wi-Fi'));
+                this._list.add_child(emptyState('network-wireless-disabled-symbolic', _('Sem adaptador Wi-Fi')));
             } else if (!net.wifiEnabled) {
-                this._list.add_child(emptyState('network-wireless-disabled-symbolic', 'Wi-Fi desligado'));
+                this._list.add_child(emptyState('network-wireless-disabled-symbolic', _('Wi-Fi desligado')));
             } else {
                 for (const ap of net.accessPoints) {
                     const trailing = new St.BoxLayout({style_class: 'dil-row-trailing'});
@@ -260,36 +305,36 @@ export class ControlsTab {
                         trailing.add_child(check());
                     this._list.add_child(listRow({
                         icon: ap.icon, title: ap.ssid,
-                        subtitle: ap.active ? 'Conectado · toque para desconectar' : ap.known ? 'Salva' : '',
+                        subtitle: ap.active ? _('Conectado · toque para desconectar') : ap.known ? _('Salva') : '',
                         trailing, onClick: () => net.connectTo(ap),
                         styleClass: ap.active ? 'active' : '',
                     }));
                 }
                 if (!net.accessPoints.length)
-                    this._list.add_child(emptyState('network-wireless-acquiring-symbolic', 'Procurando redes…'));
+                    this._list.add_child(emptyState('network-wireless-acquiring-symbolic', _('Procurando redes…')));
             }
         } else if (this._subKind === 'bt') {
-            this._subTitle.text = 'Dispositivos Bluetooth';
+            this._subTitle.text = _('Dispositivos Bluetooth');
             const bt = s.bluetooth;
             if (!bt?.available || !bt.powered) {
-                this._list.add_child(emptyState('bluetooth-disabled-symbolic', 'Bluetooth desligado'));
+                this._list.add_child(emptyState('bluetooth-disabled-symbolic', _('Bluetooth desligado')));
             } else {
                 for (const d of bt.devices) {
                     const pct = d.battery_percentage > 0 ? ` · ${Math.round(d.battery_percentage)}%` : '';
                     this._list.add_child(listRow({
                         icon: `${d.icon || 'bluetooth'}-symbolic`,
                         title: d.alias || d.name || d.address,
-                        subtitle: `${d.connected ? 'Conectado' : 'Desconectado'}${pct}`,
+                        subtitle: `${d.connected ? _('Conectado') : _('Desconectado')}${pct}`,
                         trailing: d.connected ? check() : null,
                         onClick: () => bt.toggleDevice(d),
                         styleClass: d.connected ? 'active' : '',
                     }));
                 }
                 if (!bt.devices.length)
-                    this._list.add_child(emptyState('bluetooth-active-symbolic', 'Nenhum dispositivo pareado', 'Pareie pelas Configurações.'));
+                    this._list.add_child(emptyState('bluetooth-active-symbolic', _('Nenhum dispositivo pareado'), _('Pareie pelas Configurações.')));
             }
         } else if (this._subKind === 'audio') {
-            this._subTitle.text = 'Saída de áudio';
+            this._subTitle.text = _('Saída de áudio');
             for (const o of s.audio?.outputs ?? []) {
                 this._list.add_child(listRow({
                     icon: o.icon.endsWith('-symbolic') ? o.icon : `${o.icon}-symbolic`,
@@ -300,9 +345,9 @@ export class ControlsTab {
                 }));
             }
             if (!s.audio?.outputs.length)
-                this._list.add_child(emptyState('audio-speakers-symbolic', 'Nenhuma saída de áudio'));
+                this._list.add_child(emptyState('audio-speakers-symbolic', _('Nenhuma saída de áudio')));
         } else if (this._subKind === 'mic') {
-            this._subTitle.text = 'Microfone';
+            this._subTitle.text = _('Microfone');
             for (const i of s.audio?.inputs ?? []) {
                 this._list.add_child(listRow({
                     icon: i.icon.endsWith('-symbolic') ? i.icon : `${i.icon}-symbolic`,
@@ -313,7 +358,7 @@ export class ControlsTab {
                 }));
             }
             if (!s.audio?.inputs.length)
-                this._list.add_child(emptyState('audio-input-microphone-symbolic', 'Nenhum microfone'));
+                this._list.add_child(emptyState('audio-input-microphone-symbolic', _('Nenhum microfone')));
         }
         this._island.relayout();
     }
@@ -330,6 +375,7 @@ export class ControlsTab {
     }
 
     destroy() {
+        this._quickCancel.cancel();
         const s = this._s;
         for (const svc of [s.network, s.bluetooth, s.audio, s.system, s.power])
             svc?.disconnectObject(this);

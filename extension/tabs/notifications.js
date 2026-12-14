@@ -4,6 +4,7 @@ import St from 'gi://St';
 
 import * as Calendar from 'resource:///org/gnome/shell/ui/calendar.js';
 
+import {_, fmt, ngettext} from '../lib/i18n.js';
 import {label, makeIcon, timeAgo, toGicon} from '../lib/utils.js';
 import {iconButton} from '../lib/widgets.js';
 import {emptyState, pill, scroll} from './common.js';
@@ -44,15 +45,15 @@ export class NotificationsTab {
                 this._syncCalToggle();
                 this._island.relayout();
             }});
-            this._calToggle.accessible_name = 'Calendário';
+            this._calToggle.accessible_name = _('Calendário');
             head.add_child(this._calToggle);
             this._syncCalToggle();
         }
-        this._dnd = pill('Não perturbe', {icon: 'notifications-disabled-symbolic', onClick: () => {
+        this._dnd = pill(_('Não perturbe'), {icon: 'notifications-disabled-symbolic', onClick: () => {
             island.services.system.dnd = !island.services.system.dnd;
         }});
         head.add_child(this._dnd);
-        this._clear = pill('Limpar', {icon: 'edit-clear-all-symbolic', onClick: () => this._svc.clearAll()});
+        this._clear = pill(_('Limpar'), {icon: 'edit-clear-all-symbolic', onClick: () => this._svc.clearAll()});
         head.add_child(this._clear);
         this.actor.add_child(head);
 
@@ -76,11 +77,11 @@ export class NotificationsTab {
         this._svc.markRead();
         this._syncDnd();
         const items = this._svc.items;
-        this._count.text = items.length ? `${items.length} notificaç${items.length > 1 ? 'ões' : 'ão'}` : '';
+        this._count.text = items.length ? fmt(ngettext('{n} notificação', '{n} notificações', items.length), {n: items.length}) : '';
         this._clear.visible = items.length > 0;
         this._list.destroy_all_children();
         if (!items.length)
-            this._list.add_child(emptyState('preferences-system-notifications-symbolic', 'Tudo em dia', 'Nenhuma notificação.'));
+            this._list.add_child(emptyState('preferences-system-notifications-symbolic', _('Tudo em dia'), _('Nenhuma notificação.')));
         for (const item of items.slice(0, 20)) {
             const box = new St.BoxLayout({style_class: 'dil-notif'});
             const icon = new St.Icon({gicon: toGicon(item.gicon) ?? makeIcon('dialog-information-symbolic').gicon, icon_size: 26, style_class: 'dil-notif-icon', y_align: Clutter.ActorAlign.START});
@@ -101,7 +102,7 @@ export class NotificationsTab {
                 text.add_child(row);
             }
             box.add_child(text);
-            const close = iconButton('window-close-symbolic', {size: 12, styleClass: 'dil-icon-button dil-notif-close', onClick: () => this._svc.dismiss(item), accessibleName: 'Dispensar'});
+            const close = iconButton('window-close-symbolic', {size: 12, styleClass: 'dil-icon-button dil-notif-close', onClick: () => this._svc.dismiss(item), accessibleName: _('Dispensar')});
             close.y_align = Clutter.ActorAlign.START;
             box.add_child(close);
             const b = new St.Button({style_class: 'dil-notif-button', child: box, x_expand: true, can_focus: true});

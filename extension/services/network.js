@@ -5,6 +5,7 @@ import NM from 'gi://NM';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {_, fmt} from '../lib/i18n.js';
 import {launchDesktop} from '../lib/utils.js';
 
 Gio._promisify(NM.Client, 'new_async', 'new_finish');
@@ -95,12 +96,12 @@ export class NetworkService extends EventEmitter {
         if (id) {
             this._island.toast({
                 id: 'network', kind: 'banner', icon: this.icon,
-                title: id, subtitle: 'Conectado', accent: '#0a84ff', tab: 'controls', duration: 2500,
+                title: id, subtitle: _('Conectado'), accent: '#0a84ff', tab: 'controls', duration: 2500,
             });
         } else {
             this._island.toast({
                 id: 'network', kind: 'banner', icon: 'network-offline-symbolic',
-                title: 'Sem conexão', subtitle: 'Você está offline', accent: '#8e8e93', tab: 'controls', duration: 3000,
+                title: _('Sem conexão'), subtitle: _('Você está offline'), accent: '#8e8e93', tab: 'controls', duration: 3000,
             });
         }
     }
@@ -205,7 +206,7 @@ export class NetworkService extends EventEmitter {
             try {
                 await this._client.activate_connection_async(saved.conn, dev, null, null);
             } catch (e) {
-                this._island.toast({kind: 'banner', icon: 'network-wireless-offline-symbolic', title: entry.ssid, subtitle: `Falha ao conectar: ${e.message}`, accent: '#ff453a'});
+                this._island.toast({kind: 'banner', icon: 'network-wireless-offline-symbolic', title: entry.ssid, subtitle: fmt(_('Falha ao conectar: {error}'), {error: e.message}), accent: '#ff453a'});
             }
             return;
         }

@@ -8,8 +8,12 @@ APPS_DIR  := $(DATA_HOME)/applications
 DESKTOP   := island-dynamic-linux.desktop
 # make install NAME="Fulano" saves the island name without asking
 NAME      ?=
+# translations: msgids are Portuguese, po/ holds the other languages
+DOMAIN    := island-dynamic-linux
+PO_DIR    := po
+LINGUAS   := $(shell cat $(PO_DIR)/LINGUAS 2>/dev/null)
 
-.PHONY: all schemas install uninstall enable disable pack check test test-shell clean prefs logs agent
+.PHONY: all schemas install uninstall enable disable pack check test test-shell clean prefs logs agent po
 
 all: schemas
 
@@ -22,7 +26,27 @@ check:
 	done
 	glib-compile-schemas --strict --dry-run $(SRC)/schemas
 	python3 -I -m py_compile $(SRC)/helpers/ai_usage.py tools/island-agent
+	@for f in $$(find $(SRC) -name '*.mjs'); do node --check $$f || exit 1; done
+	@# translations: required in CI; locally only a warning when gettext is missing
+	@if ! command -v msgfmt >/dev/null; then \
+		if [ -n "$$CI" ]; then echo "msgfmt não encontrado: instale o pacote gettext"; exit 1; fi; \
+		echo "Aviso: msgfmt não encontrado (pacote gettext); traduções não verificadas"; \
+	else \
+		for l in $(LINGUAS); do \
+			msgfmt --check -o /dev/null $(PO_DIR)/$$l.po || exit 1; \
+			out=$$(LC_ALL=C msgfmt --statistics -o /dev/null $(PO_DIR)/$$l.po 2>&1); \
+			case "$$out" in *untranslated*|*fuzzy*) echo "$(PO_DIR)/$$l.po incompleto: $$out"; exit 1;; esac; \
+		done; \
+	fi
 	@echo "ok"
+
+# regenerate the template from the sources and merge it into every language
+po:
+	find $(SRC) -name '*.js' | sort | xgettext --from-code=UTF-8 --language=JavaScript -k_ -kngettext:1,2 \
+		--package-name=$(DOMAIN) -o $(PO_DIR)/$(DOMAIN).pot -f -
+	@for l in $(LINGUAS); do \
+		msgmerge --quiet --update --backup=none $(PO_DIR)/$$l.po $(PO_DIR)/$(DOMAIN).pot || exit 1; \
+	done
 
 test:
 	gjs -m tests/unit/run.js
@@ -36,6 +60,14 @@ install: schemas
 	cp -r $(SRC)/* $(DEST)/
 	find $(DEST) -name '__pycache__' -prune -exec rm -rf {} +
 	chmod +x $(DEST)/helpers/ai_usage.py
+	@if command -v msgfmt >/dev/null; then \
+		for l in $(LINGUAS); do \
+			mkdir -p $(DEST)/locale/$$l/LC_MESSAGES; \
+			msgfmt -o $(DEST)/locale/$$l/LC_MESSAGES/$(DOMAIN).mo $(PO_DIR)/$$l.po || exit 1; \
+		done; \
+	else \
+		echo "Aviso: msgfmt não encontrado (pacote gettext); a ilha fica só em português"; \
+	fi
 	install -Dm644 $(SRC)/data/$(DESKTOP) $(APPS_DIR)/$(DESKTOP)
 	@echo "Instalado em $(DEST)"
 	@echo "App \"Personalizar Ilha\" adicionado ao menu de aplicativos"
@@ -69,7 +101,8 @@ pack: schemas
 	gnome-extensions pack $(SRC) --force --out-dir=$(DIST) \
 		--extra-source=lib --extra-source=services --extra-source=views \
 		--extra-source=tabs --extra-source=helpers \
-		--extra-source=characters --extra-source=data
+		--extra-source=characters --extra-source=data --extra-source=wrapped \
+		--extra-source=wrappedPage.js --podir=../$(PO_DIR)
 	@ls -lh $(DIST)
 
 clean:

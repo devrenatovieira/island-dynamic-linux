@@ -3,7 +3,7 @@
  * animated from JS (lib/island.js); everything inside is styled here. */
 
 /* ------------------------------------------------------------------ shell */
-.dil-island { color: #ffffff; font-feature-settings: "tnum"; }
+.dil-island { color: #ffffff; }
 .dil-island-bg { background-color: #000000; border-radius: 15px; }
 
 .dil-bubble {
@@ -32,6 +32,13 @@
 .dil-live-timer { font-size: 13px; font-weight: 700; color: #ff9f0a; }
 .dil-live-rec { color: #ff453a; }
 .dil-ring-icon { color: #ff9f0a; }
+.dil-privacy-dots { spacing: 0; }
+.dil-live-privacy { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.75); max-width: 120px; }
+.dil-meeting-icon { color: #0a84ff; }
+.dil-live-progress { color: #0a84ff; }
+.dil-progress-icon { color: #0a84ff; }
+.dil-stopwatch-icon { color: #64d2ff; }
+.dil-live-stopwatch { color: #64d2ff; }
 .dil-cover-fallback { color: rgba(255,255,255,0.7); }
 
 /* ------------------------------------------------------------------ toast */
@@ -122,6 +129,14 @@
 .dil-storage-button { padding: 0; margin-top: 8px; border-radius: 16px; }
 .dil-storage-button:hover .dil-storage { background-color: rgba(255,255,255,0.1); }
 .dil-storage-details { spacing: 10px; padding-top: 8px; }
+.dil-home-extras { spacing: 8px; margin-top: 8px; }
+.dil-home-recent, .dil-home-note { padding: 10px 12px; spacing: 4px; }
+.dil-recent-list { spacing: 0; }
+.dil-recent-row { padding: 4px 6px; border-radius: 10px; }
+.dil-recent-row .dil-list-row-content { spacing: 8px; }
+.dil-recent-row .dil-list-row-title { font-size: 12px; font-weight: 500; }
+.dil-note-entry { min-height: 64px; padding: 6px 8px; border-radius: 10px; border: none; box-shadow: none; background-color: rgba(255,255,255,0.06); color: #ffffff; font-size: 12.5px; caret-color: #ffffff; selection-background-color: rgba(10,132,255,0.6); }
+.dil-note-entry:focus { background-color: rgba(255,255,255,0.1); }
 .dil-disk { spacing: 4px; }
 .dil-disk-name { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.85); }
 .dil-home-chips { spacing: 6px; }
@@ -188,6 +203,7 @@
 .dil-slider-row { spacing: 8px; }
 .dil-slider-icon { color: rgba(255,255,255,0.85); padding: 0 7px; }
 .dil-actions { spacing: 6px; }
+.dil-quick-actions { spacing: 6px; padding-top: 8px; }
 .dil-action { background-color: rgba(255,255,255,0.08); padding: 8px 2px; border-radius: 14px; min-width: 62px; }
 .dil-action-content { spacing: 4px; }
 .dil-action-label { font-size: 10.5px; color: rgba(255,255,255,0.78); text-align: center; }
@@ -235,6 +251,12 @@
 .dil-timer-play { background-color: #ff9f0a; }
 .dil-timer-modes { spacing: 6px; }
 .dil-timer-presets { spacing: 6px; }
+.dil-timer-extras { spacing: 4px; padding-top: 8px; }
+.dil-timer-row { spacing: 8px; padding: 4px 10px; border-radius: 12px; background-color: rgba(255,255,255,0.06); }
+.dil-stopwatch { margin-top: 8px; }
+.dil-timer-row-name { font-size: 12.5px; color: rgba(255,255,255,0.75); }
+.dil-timer-row-time { font-size: 13px; font-weight: 700; color: #ff9f0a; }
+.dil-stopwatch .dil-timer-row-time { color: #64d2ff; }
 
 /* ------------------------------------------------- rich toasts & prompts */
 .dil-toast-row { spacing: 12px; }
@@ -306,3 +328,29 @@
 .dil-live-ai-right { spacing: 7px; }
 .dil-live-usage { font-size: 11.5px; font-weight: 800; }
 .dil-calendar .calendar-day-heading, .dil-calendar .calendar-month-label { background-color: transparent; }
+
+/* clipboard history */
+.dil-clipboard { spacing: 8px; }
+.dil-clipboard-head { spacing: 8px; }
+.dil-clipboard-list { spacing: 2px; }
+.dil-clip-row-content { spacing: 10px; }
+.dil-clip-num { min-width: 18px; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-align: center; }
+.dil-clip-open { padding: 4px; border-radius: 99px; color: rgba(255,255,255,0.75); }
+.dil-clip-open:hover { background-color: rgba(255,255,255,0.12); color: #ffffff; }
+.dil-clip-text { font-size: 13px; color: #ffffff; }
+.dil-clip-image { border-radius: 8px; }
+.dil-clip-remove { padding: 4px; color: rgba(255,255,255,0.45); }
+.dil-clip-remove:hover { color: #ffffff; }
+
+/* AI: estimated cost of the day */
+.dil-usage-cost { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,0.78); }
+
+/* themes (key `theme`, class dil-theme-<id> on the island); lib/theme.js adds
+   opacity, shadow and border to the per-frame inline style */
+.dil-theme-glass .dil-island-content { text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
+.dil-theme-glow .dil-live-center { text-shadow: 0 0 6px rgba(255,255,255,0.25); }
+.dil-theme-minimal .dil-live-center { font-weight: 500; color: rgba(255,255,255,0.8); }
+
+/* music position bar: a taller hit area, the clock highlights while scrubbing */
+.dil-seek { height: 22px; }
+.dil-media-time-scrub { color: #ffffff; font-weight: 700; }

@@ -5,6 +5,8 @@ import GnomeBluetooth from 'gi://GnomeBluetooth';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {_, fmt} from '../lib/i18n.js';
+
 Gio._promisify(GnomeBluetooth.Client.prototype, 'connect_service');
 
 const BLUE = '#0a84ff';
@@ -67,7 +69,7 @@ export class BluetoothService extends EventEmitter {
         try {
             await this._client.connect_service(device.get_object_path(), !device.connected, null);
         } catch (e) {
-            this._island.toast({kind: 'banner', icon: 'bluetooth-disabled-symbolic', title: device.alias, subtitle: `Falha: ${e.message}`, accent: '#ff453a'});
+            this._island.toast({kind: 'banner', icon: 'bluetooth-disabled-symbolic', title: device.alias, subtitle: fmt(_('Falha: {error}'), {error: e.message}), accent: '#ff453a'});
         }
     }
 
@@ -97,7 +99,7 @@ export class BluetoothService extends EventEmitter {
             kind: 'banner',
             icon,
             title: device.alias,
-            subtitle: device.connected ? 'Conectado' : 'Desconectado',
+            subtitle: device.connected ? _('Conectado') : _('Desconectado'),
             value: device.connected && pct !== null ? `${pct}%` : undefined,
             accent: device.connected ? BLUE : '#8e8e93',
             tab: 'controls',

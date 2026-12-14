@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {_} from '../lib/i18n.js';
 import {normalizeDisplayName} from '../lib/profile.js';
 import {label, makeIcon} from '../lib/utils.js';
 import {Sparkle, iconButton} from '../lib/widgets.js';
@@ -17,15 +18,17 @@ import {ControlsTab} from '../tabs/controls.js';
 import {AiTab} from '../tabs/ai.js';
 import {NotificationsTab} from '../tabs/notifications.js';
 import {TimerTab} from '../tabs/timer.js';
+import {ClipboardTab} from '../tabs/clipboard.js';
 
 const TABS = {
-    home: {cls: HomeTab, title: 'Início', icon: 'user-home-symbolic'},
-    media: {cls: MediaTab, title: 'Tocando agora', icon: 'audio-x-generic-symbolic'},
-    apps: {cls: AppsTab, title: 'Apps e janelas', icon: 'view-app-grid-symbolic'},
-    controls: {cls: ControlsTab, title: 'Controles', icon: 'emblem-system-symbolic'},
-    ai: {cls: AiTab, title: 'Inteligência artificial', icon: null},
-    notifications: {cls: NotificationsTab, title: 'Notificações e agenda', icon: 'preferences-system-notifications-symbolic'},
-    timer: {cls: TimerTab, title: 'Timer', icon: 'alarm-symbolic'},
+    home: {cls: HomeTab, title: _('Início'), icon: 'user-home-symbolic'},
+    media: {cls: MediaTab, title: _('Tocando agora'), icon: 'audio-x-generic-symbolic'},
+    apps: {cls: AppsTab, title: _('Apps e janelas'), icon: 'view-app-grid-symbolic'},
+    controls: {cls: ControlsTab, title: _('Controles'), icon: 'emblem-system-symbolic'},
+    ai: {cls: AiTab, title: _('Inteligência artificial'), icon: null},
+    notifications: {cls: NotificationsTab, title: _('Notificações e agenda'), icon: 'preferences-system-notifications-symbolic'},
+    timer: {cls: TimerTab, title: _('Timer'), icon: 'alarm-symbolic'},
+    clipboard: {cls: ClipboardTab, title: _('Área de transferência'), icon: 'edit-paste-symbolic'},
 };
 
 // Hovering a tab opens it. "Safe triangle" (menu aim): while the pointer is
@@ -71,15 +74,15 @@ export class ExpandedView {
         header.add_child(this._tabBar);
         // power actions reachable from every tab
         this._powerButton = iconButton('system-shutdown-symbolic', {
-            size: 15, styleClass: 'dil-tab dil-power-toggle', accessibleName: 'Energia',
+            size: 15, styleClass: 'dil-tab dil-power-toggle', accessibleName: _('Energia'),
             onClick: () => this._togglePower(),
         });
         header.add_child(this._powerButton);
         const system = () => this._island.services.system;
         this._powerBar = new St.BoxLayout({style_class: 'dil-power-bar', x_align: Clutter.ActorAlign.END, visible: false});
-        this._powerBar.add_child(pill('Reiniciar', {icon: 'system-reboot-symbolic', onClick: () => system().reboot()}));
-        this._powerBar.add_child(pill('Suspender', {icon: 'weather-clear-night-symbolic', onClick: () => system().suspend()}));
-        this._powerBar.add_child(pill('Desligar', {icon: 'system-shutdown-symbolic', styleClass: 'dil-pill-danger', onClick: () => system().powerOff()}));
+        this._powerBar.add_child(pill(_('Reiniciar'), {icon: 'system-reboot-symbolic', onClick: () => system().reboot()}));
+        this._powerBar.add_child(pill(_('Suspender'), {icon: 'weather-clear-night-symbolic', onClick: () => system().suspend()}));
+        this._powerBar.add_child(pill(_('Desligar'), {icon: 'system-shutdown-symbolic', styleClass: 'dil-pill-danger', onClick: () => system().powerOff()}));
         this._pageBox = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'dil-page-box'});
         this.actor.add_child(header);
         this.actor.add_child(this._powerBar);
@@ -187,6 +190,8 @@ export class ExpandedView {
         // only a real pointer move: the island opening under a resting pointer does not switch tabs
         if (!this._island.expanded || id === this._current || this._trail.length < 2)
             return;
+        if (!this._island.settings.get_boolean('tab-switch-on-hover'))
+            return;
         if (!this._aimingAtPage()) {
             this.selectTab(id, {user: true});
             return;
@@ -240,7 +245,8 @@ export class ExpandedView {
 
     selectTab(id, {user = false} = {}) {
         const enabled = this._enabledTabs();
-        if (!id || !enabled.includes(id))
+        // a solo page (music from its icon, the clipboard from its shortcut) opens even with its tab off
+        if (!id || !(enabled.includes(id) || (this._solo && TABS[id])))
             id = this._defaultTab();
         if (user)
             this._lastChosen = id;

@@ -8,6 +8,7 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import {_} from '../lib/i18n.js';
 import {LevelBar, iconButton} from '../lib/widgets.js';
 import {label, rgba, toGicon} from '../lib/utils.js';
 
@@ -44,7 +45,7 @@ export class ToastView {
         this._accessory = new St.Bin({y_align: Clutter.ActorAlign.CENTER});
         this._close = iconButton('window-close-symbolic', {
             size: 12, styleClass: 'dil-icon-button dil-toast-close',
-            onClick: () => this._dismiss(), accessibleName: 'Fechar',
+            onClick: () => this._dismiss(), accessibleName: _('Fechar'),
         });
         this._close.y_align = Clutter.ActorAlign.START;
 
@@ -205,7 +206,7 @@ export class ToastView {
         this._actions.destroy_all_children();
         const actions = [...(t.actions ?? [])];
         if (t.choices?.multi)
-            actions.unshift({label: 'Enviar', style: 'primary', onClick: () => t._submitMulti?.()});
+            actions.unshift({label: _('Enviar'), style: 'primary', onClick: () => t._submitMulti?.()});
         this._actions.visible = actions.length > 0;
         for (const a of actions) {
             const b = new St.Button({
@@ -223,7 +224,7 @@ export class ToastView {
                 } catch (e) {
                     console.warn(`[ilha] ação: ${e.message}`);
                 }
-                if (!t.choices?.multi || a.label !== 'Enviar')
+                if (!t.choices?.multi || a.label !== _('Enviar'))
                     this._finish(t, keep);
             });
             this._actions.add_child(b);

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {parseRecentFiles} from '../lib/files.js';
+import {_, fmt, ngettext} from '../lib/i18n.js';
 import {formatSize} from '../lib/storage.js';
-import {formatBytesRate, formatTokens, label, makeIcon} from '../lib/utils.js';
+import {formatBytesRate, formatTokens, label, makeIcon, openUri, readText} from '../lib/utils.js';
 import {Cover, LevelBar, ProgressRing, Sparkle} from '../lib/widgets.js';
 import {TOOLS} from '../services/ai.js';
-import {card, pill} from './common.js';
+import {card, listRow, pill} from './common.js';
 
 function stat(icon, title) {
     const c = card('dil-stat');
@@ -26,6 +30,21 @@ function stat(icon, title) {
     return {actor: c, value, bar, sub};
 }
 
+const RECENT_PATH = GLib.build_filenamev([GLib.get_user_data_dir(), 'recently-used.xbel']);
+const NOTE_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), 'island-dynamic-linux']);
+const NOTE_PATH = GLib.build_filenamev([NOTE_DIR, 'note.txt']);
+const NOTE_SAVE_DELAY = 800; // ms after the last keystroke
+
+/** A symbolic icon for a file name, from its guessed type. */
+function fileIcon(name) {
+    try {
+        const [type] = Gio.content_type_guess(name, null);
+        return Gio.content_type_get_symbolic_icon(type);
+    } catch {
+        return 'text-x-generic-symbolic';
+    }
+}
+
 const tint = v => (v > 85 ? '#ff453a' : v > 65 ? '#ff9f0a' : '#30d158');
 
 /** Storage card: the system disk; a click unfolds every disk of the device. */
@@ -33,7 +52,7 @@ function storageCard(onToggle) {
     const c = card('dil-stat dil-storage');
     const head = new St.BoxLayout({style_class: 'dil-stat-head'});
     head.add_child(makeIcon('drive-harddisk-symbolic', 13, 'dil-stat-icon'));
-    head.add_child(label('Armazenamento', 'dil-stat-title', {xExpand: true}));
+    head.add_child(label(_('Armazenamento'), 'dil-stat-title', {xExpand: true}));
     const value = label('—', 'dil-stat-value', {ellipsize: false});
     head.add_child(value);
     const chevron = makeIcon('pan-down-symbolic', 12, 'dil-stat-icon dil-storage-chevron');
@@ -47,7 +66,7 @@ function storageCard(onToggle) {
     c.add_child(sub);
     const details = new St.BoxLayout({vertical: true, style_class: 'dil-storage-details', visible: false});
     c.add_child(details);
-    const button = new St.Button({child: c, x_expand: true, can_focus: true, style_class: 'dil-storage-button', accessible_name: 'Armazenamento'});
+    const button = new St.Button({child: c, x_expand: true, can_focus: true, style_class: 'dil-storage-button', accessible_name: _('Armazenamento')});
     button.connect('clicked', () => onToggle());
     return {actor: button, button, value, bar, sub, details, chevron};
 }
@@ -62,7 +81,8 @@ function diskRow(d) {
     bar.x_expand = true;
     bar.set({value: d.pct, color: tint(d.pct * 100)});
     row.add_child(bar);
-    row.add_child(label(`${formatSize(d.used)} usados · ${formatSize(d.free)} livres · ${formatSize(d.size)} · ${d.mount} (${d.fs})`, 'dil-stat-sub'));
+    row.add_child(label(fmt(_('{used} usados · {free} livres · {size} · {mount} ({fs})'),
+        {used: formatSize(d.used), free: formatSize(d.free), size: formatSize(d.size), mount: d.mount, fs: d.fs}), 'dil-stat-sub'));
     return row;
 }
 
@@ -99,8 +119,8 @@ export class HomeTab {
         // stats
         const stats = new St.BoxLayout({style_class: 'dil-stats'});
         this._cpu = stat('utilities-system-monitor-symbolic', 'CPU');
-        this._mem = stat('drive-harddisk-solidstate-symbolic', 'Memória');
-        this._net = stat('network-transmit-receive-symbolic', 'Rede');
+        this._mem = stat('drive-harddisk-solidstate-symbolic', _('Memória'));
+        this._net = stat('network-transmit-receive-symbolic', _('Rede'));
         this._net.bar.hide();
         for (const x of [this._cpu, this._mem, this._net])
             stats.add_child(x.actor);
@@ -110,6 +130,33 @@ export class HomeTab {
         this._storage = storageCard(() => this._toggleStorage());
         this.actor.add_child(this._storage.actor);
         island.settings.connectObject('changed::home-storage', () => this._syncStorage(), this);
+
+        // recent files and a quick note, side by side
+        const extras = new St.BoxLayout({style_class: 'dil-home-extras', x_expand: true});
+        this._recent = card('dil-home-recent');
+        this._recent.add_child(label(_('Arquivos recentes'), 'dil-stat-title'));
+        this._recentList = new St.BoxLayout({vertical: true, style_class: 'dil-recent-list'});
+        this._recent.add_child(this._recentList);
+        extras.add_child(this._recent);
+        this._noteCard = card('dil-home-note');
+        this._noteCard.add_child(label(_('Nota rápida'), 'dil-stat-title'));
+        this._note = new St.Entry({style_class: 'dil-note-entry', hint_text: _('Anote algo…'), can_focus: true, x_expand: true, y_expand: true});
+        const text = this._note.clutter_text;
+        text.single_line_mode = false;
+        text.activatable = false;
+        text.line_wrap = true;
+        text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        text.connect('text-changed', () => this._onNoteChanged());
+        // typing needs the keyboard: an island opened by hover gets pinned
+        text.connect('key-focus-in', () => this._island.pinOpen?.());
+        this._noteCard.add_child(this._note);
+        extras.add_child(this._noteCard);
+        this.actor.add_child(extras);
+        this._noteTimer = 0;
+        this._recentSeq = 0;
+        island.settings.connectObject(
+            'changed::home-recent-files', () => this._syncRecent(),
+            'changed::home-note', () => this._syncNote(), this);
 
         // shortcuts
         this._chips = new St.BoxLayout({style_class: 'dil-home-chips'});
@@ -144,7 +191,7 @@ export class HomeTab {
         const color = p.charging ? '#30d158' : pct <= 20 ? '#ff453a' : '#ffffff';
         this._batRing.setProgress(pct / 100, color);
         this._batPct.text = `${pct}`;
-        this._batState.text = p.charging ? (pct >= 100 ? 'Carregada' : 'Carregando') : 'Bateria';
+        this._batState.text = p.charging ? (pct >= 100 ? _('Carregada') : _('Carregando')) : _('Bateria');
         this._batTime.text = p.timeText;
         this._batTime.visible = Boolean(p.timeText);
     }
@@ -169,7 +216,7 @@ export class HomeTab {
         const main = disks[0];
         st.value.text = main ? `${Math.round(main.pct * 100)}%` : '—';
         st.bar.set({value: main?.pct ?? 0, color: tint((main?.pct ?? 0) * 100)});
-        st.sub.text = main ? `${formatSize(main.free)} livres de ${formatSize(main.size)}` : 'Indisponível';
+        st.sub.text = main ? fmt(_('{free} livres de {size}'), {free: formatSize(main.free), size: formatSize(main.size)}) : _('Indisponível');
         st.details.destroy_all_children();
         for (const d of disks)
             st.details.add_child(diskRow(d));
@@ -177,14 +224,104 @@ export class HomeTab {
             this._island.relayout();
     }
 
+    async _syncRecent() {
+        const on = this._island.settings.get_boolean('home-recent-files');
+        const seq = ++this._recentSeq;
+        if (!on) {
+            this._recent.visible = false;
+            this._recentList.destroy_all_children();
+            this._island.relayout();
+            return;
+        }
+        const text = await readText(RECENT_PATH).catch(() => '');
+        if (seq !== this._recentSeq || !this._recentList)
+            return; // a newer read, or the tab is gone
+        const files = parseRecentFiles(text, {exists: uri => Gio.File.new_for_uri(uri).query_exists(null)});
+        this._recentList.destroy_all_children();
+        for (const f of files) {
+            this._recentList.add_child(listRow({
+                iconActor: makeIcon(fileIcon(f.name), 15, 'dil-list-row-icon'),
+                title: f.name,
+                styleClass: 'dil-recent-row',
+                onClick: () => this._openRecent(f),
+            }));
+        }
+        if (!files.length)
+            this._recentList.add_child(label(_('Nenhum arquivo recente'), 'dil-stat-sub'));
+        this._recent.visible = true;
+        this._island.relayout();
+    }
+
+    _openRecent(f) {
+        if (openUri(f.uri)) {
+            this._island.collapse();
+            return;
+        }
+        this._island.toast({kind: 'banner', icon: 'dialog-warning-symbolic', title: _('Não foi possível abrir'), subtitle: f.name, accent: '#ff453a'});
+    }
+
+    async _syncNote() {
+        const on = this._island.settings.get_boolean('home-note');
+        this._noteCard.visible = on;
+        this._island.relayout();
+        // never overwrite what is being typed or still waiting to be saved
+        if (!on || this._noteTimer || this._note.clutter_text.has_key_focus())
+            return;
+        const saved = await readText(NOTE_PATH).catch(() => '');
+        if (!this._note || this._noteTimer || this._note.clutter_text.has_key_focus() || saved === this._note.get_text())
+            return;
+        this._loadingNote = true;
+        this._note.set_text(saved);
+        this._loadingNote = false;
+        this._island.relayout();
+    }
+
+    _onNoteChanged() {
+        if (this._loadingNote)
+            return;
+        this._island.relayout(); // the note grows with its lines
+        if (this._noteTimer)
+            GLib.source_remove(this._noteTimer);
+        this._noteTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, NOTE_SAVE_DELAY, () => {
+            this._noteTimer = 0;
+            this._saveNote();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Write the note now (sync only on teardown, where nothing can be awaited). */
+    _saveNote({sync = false} = {}) {
+        const text = this._note.get_text();
+        try {
+            GLib.mkdir_with_parents(NOTE_DIR, 0o700);
+            if (sync) {
+                GLib.file_set_contents_full(NOTE_PATH, text, GLib.FileSetContentsFlags.CONSISTENT, 0o600);
+                return;
+            }
+            Gio.File.new_for_path(NOTE_PATH).replace_contents_async(new TextEncoder().encode(text), null, false,
+                Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null)
+                .catch(e => console.warn(`[ilha] nota: ${e.message}`));
+        } catch (e) {
+            console.warn(`[ilha] nota: ${e.message}`);
+        }
+    }
+
+    _flushNote(opts) {
+        if (!this._noteTimer)
+            return;
+        GLib.source_remove(this._noteTimer);
+        this._noteTimer = 0;
+        this._saveNote(opts);
+    }
+
     _syncStats() {
         const st = this._island.services.system.stats;
         this._cpu.value.text = `${st.cpu}%`;
         this._cpu.bar.set({value: st.cpu / 100, color: tint(st.cpu)});
-        this._cpu.sub.text = `${GLib.get_num_processors()} núcleos`;
+        this._cpu.sub.text = fmt(ngettext('{n} núcleo', '{n} núcleos', GLib.get_num_processors()), {n: GLib.get_num_processors()});
         this._mem.value.text = `${st.mem}%`;
         this._mem.bar.set({value: st.mem / 100, color: tint(st.mem)});
-        this._mem.sub.text = `${st.memUsedGb.toFixed(1)} de ${st.memTotalGb.toFixed(0)} GB`;
+        this._mem.sub.text = fmt(_('{used} de {total} GB'), {used: st.memUsedGb.toFixed(1), total: st.memTotalGb.toFixed(0)});
         this._net.value.text = '';
         this._net.sub.text = `↓ ${formatBytesRate(st.down)}\n↑ ${formatBytesRate(st.up)}`;
         this._net.sub.clutter_text.ellipsize = 0;
@@ -214,17 +351,17 @@ export class HomeTab {
             const claude = ai.usage?.tools?.find(t => t.id === 'claude');
             const parts = [];
             if (waiting)
-                parts.push(`${waiting} aguardando`);
+                parts.push(fmt(ngettext('{n} aguardando', '{n} aguardando', waiting), {n: waiting}));
             else if (busy)
-                parts.push(`${busy} trabalhando`);
+                parts.push(fmt(ngettext('{n} trabalhando', '{n} trabalhando', busy), {n: busy}));
             const five = ai.usage?.limits?.claude?.windows?.find(w => w.id === 'five_hour');
             const week = ai.usage?.limits?.claude?.windows?.find(w => w.id === 'seven_day');
             if (five?.percent !== null && five?.percent !== undefined)
                 parts.push(`5 h ${Math.round(five.percent)}%`);
             if (week?.percent !== null && week?.percent !== undefined)
-                parts.push(`semana ${Math.round(week.percent)}%`);
+                parts.push(fmt(_('semana {pct}%'), {pct: Math.round(week.percent)}));
             if (claude && !parts.length)
-                parts.push(`${formatTokens(claude.today.total)} hoje`);
+                parts.push(fmt(_('{tokens} hoje'), {tokens: formatTokens(claude.today.total)}));
             if (parts.length) {
                 const content = new St.BoxLayout({style_class: 'dil-pill-content'});
                 content.add_child(new Sparkle({size: 14, color: TOOLS.claude.color, animate: busy > 0}));
@@ -235,7 +372,7 @@ export class HomeTab {
             }
         }
         if (s.recording && this._island.hasActivity('recording')) {
-            this._chips.add_child(pill('Parar gravação', {
+            this._chips.add_child(pill(_('Parar gravação'), {
                 icon: 'media-record-symbolic',
                 styleClass: 'dil-pill-danger',
                 onClick: () => {
@@ -260,7 +397,7 @@ export class HomeTab {
         this._tray.visible = items.length > 0;
         if (!items.length)
             return;
-        this._tray.add_child(label('Bandeja', 'dil-tray-title', {ellipsize: false}));
+        this._tray.add_child(label(_('Bandeja'), 'dil-tray-title', {ellipsize: false}));
         for (const item of items) {
             // clone the icon itself, not the whole panel button with its padding
             const src = item.indicator.get_first_child() ?? item.indicator;
@@ -291,6 +428,8 @@ export class HomeTab {
         this._syncChips();
         this._syncStats();
         this._syncStorage();
+        this._syncRecent();
+        this._syncNote();
         if (again)
             return;
         this._island.services.system?.acquireStats();
@@ -304,6 +443,7 @@ export class HomeTab {
         if (!this._shown)
             return;
         this._shown = false;
+        this._flushNote();
         this._island.services.system?.releaseStats();
         if (this._clockId)
             GLib.source_remove(this._clockId);
@@ -314,6 +454,10 @@ export class HomeTab {
         this._storage = null; // a disk read still in flight must not touch destroyed actors
         if (this._shown)
             this.onHide();
+        this._flushNote({sync: true});
+        this._recentList = null;
+        this._note = null; // a note read in flight must not touch the destroyed entry
+        this._recentSeq++;
         const s = this._island.services;
         for (const svc of [s.power, s.system, s.media, s.ai, s.notifications, s.panel])
             svc?.disconnectObject(this);

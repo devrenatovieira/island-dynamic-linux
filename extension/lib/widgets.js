@@ -542,6 +542,11 @@ class Marquee extends St.Widget {
             this._track.translation_x = 0;
     }
 
+    /** ms for one full lap (pause + scroll) while scrolling, else 0. */
+    get lapMs() {
+        return this.scrolling && this._plan ? this._pauseMs + this._plan.durationMs : 0;
+    }
+
     _restart() {
         if (!this._track)
             return;

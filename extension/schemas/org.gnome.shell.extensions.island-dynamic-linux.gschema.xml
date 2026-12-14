@@ -16,6 +16,12 @@
     <value nick="normal" value="1"/>
     <value nick="snappy" value="2"/>
   </enum>
+  <enum id="org.gnome.shell.extensions.island-dynamic-linux.Theme">
+    <value nick="classic" value="0"/>
+    <value nick="glass" value="1"/>
+    <value nick="glow" value="2"/>
+    <value nick="minimal" value="3"/>
+  </enum>
   <enum id="org.gnome.shell.extensions.island-dynamic-linux.ScrollAction">
     <value nick="volume" value="0"/>
     <value nick="tracks" value="1"/>
@@ -109,12 +115,24 @@
       <default><![CDATA[['<Super><Alt>a']]]></default>
       <summary>Atalho para abrir a troca de apps</summary>
     </key>
+    <key name="clipboard-shortcut" type="as">
+      <default><![CDATA[['<Super><Alt>v']]]></default>
+      <summary>Atalho para o histórico da área de transferência</summary>
+    </key>
     <key name="assistant-shortcut" type="as">
       <default><![CDATA[['<Super><Alt>g']]]></default>
       <summary>Atalho para o check-up do mascote</summary>
     </key>
 
     <!-- Visual -->
+    <key name="theme" enum="org.gnome.shell.extensions.island-dynamic-linux.Theme">
+      <default>'classic'</default>
+      <summary>Tema visual da ilha</summary>
+    </key>
+    <key name="motion-follow-system" type="b">
+      <default>true</default>
+      <summary>Seguir "reduzir animação" do sistema (molas instantâneas)</summary>
+    </key>
     <key name="motion" enum="org.gnome.shell.extensions.island-dynamic-linux.Motion">
       <default>'normal'</default>
       <summary>Personalidade da animação de mola</summary>
@@ -131,6 +149,11 @@
       <default>true</default>
       <summary>Prévia completa da notificação ao passar o mouse</summary>
     </key>
+    <key name="tab-switch-on-hover" type="b">
+      <default>true</default>
+      <summary>Passar o mouse nas abas troca de aba</summary>
+      <description>Desligado: é preciso clicar na aba para selecioná-la.</description>
+    </key>
     <key name="media-hover-solo" type="b">
       <default>true</default>
       <summary>Mouse no ícone da música abre só o player</summary>
@@ -146,6 +169,26 @@
     <key name="home-storage" type="b">
       <default>true</default>
       <summary>Armazenamento na aba Início</summary>
+    </key>
+    <key name="home-recent-files" type="b">
+      <default>true</default>
+      <summary>Arquivos recentes na aba Início</summary>
+      <description>Os últimos 5 arquivos abertos (lidos de recently-used.xbel); um clique abre com o app padrão</description>
+    </key>
+    <key name="home-note" type="b">
+      <default>true</default>
+      <summary>Nota rápida na aba Início</summary>
+      <description>Texto salvo só neste computador, em ~/.local/share/island-dynamic-linux/note.txt</description>
+    </key>
+    <key name="touchpad-swipe-tracks" type="b">
+      <default>true</default>
+      <summary>Deslizar dois dedos na horizontal troca de música</summary>
+      <description>Sobre a ilha recolhida; a rolagem vertical continua com a ação de rolagem</description>
+    </key>
+    <key name="quick-actions" type="a(sss)">
+      <default>[]</default>
+      <summary>Ações rápidas na aba Controles</summary>
+      <description>Lista de (nome, comando, ícone); o comando roda com sh -c</description>
     </key>
     <key name="marquee-names" type="b">
       <default>true</default>
@@ -200,7 +243,46 @@
     <key name="enable-recording" type="b"><default>true</default><summary>Indicador de gravação de tela</summary></key>
     <key name="enable-sentinel" type="b"><default>true</default><summary>O mascote vigia memória, disco, temperatura e serviços</summary></key>
     <key name="enable-mascot" type="b"><default>true</default><summary>Mostrar o mascote que avisa (Grumete por padrão)</summary></key>
+    <key name="enable-clipboard" type="b">
+      <default>true</default>
+      <summary>Histórico da área de transferência (até 7 itens, só na memória)</summary>
+    </key>
+    <key name="clipboard-paste-on-select" type="b">
+      <default>true</default>
+      <summary>Escolher um item do histórico já cola no app</summary>
+    </key>
+    <key name="clipboard-copy-toast" type="b">
+      <default>false</default>
+      <summary>Aviso discreto ao copiar</summary>
+    </key>
+    <key name="notification-timeout" type="i">
+      <default>5900</default>
+      <range min="0" max="60000"/>
+      <summary>Notificações somem da ilha depois deste tempo (ms), mesmo com o mouse em cima; 0 = sem limite</summary>
+    </key>
+    <key name="timer-dnd-held" type="b">
+      <default>false</default>
+      <summary>Estado interno: o Foco ligou o Não perturbe (restaurado se o shell cair)</summary>
+    </key>
+    <key name="notification-app-rules" type="a{ss}">
+      <default>{}</default>
+      <summary>Regras por app: normal, mute (só na central) ou pin (fica até responder)</summary>
+    </key>
+    <key name="notification-seen-apps" type="as">
+      <default>[]</default>
+      <summary>Apps que já notificaram (lista das preferências)</summary>
+    </key>
     <key name="enable-timer" type="b"><default>true</default><summary>Timer</summary></key>
+    <key name="timer-focus-dnd" type="b"><default>true</default><summary>Pomodoro Foco liga o Não perturbe enquanto roda</summary></key>
+    <key name="enable-privacy" type="b"><default>true</default><summary>Indicador de privacidade (microfone, câmera, tela)</summary></key>
+    <key name="enable-meetings" type="b"><default>true</default><summary>Próxima reunião da agenda</summary></key>
+    <key name="meeting-lead-minutes" type="i">
+      <range min="1" max="60"/>
+      <default>10</default>
+      <summary>Minutos antes da reunião para mostrar na ilha</summary>
+    </key>
+    <key name="enable-progress" type="b"><default>true</default><summary>Progresso de apps (downloads e cópias)</summary></key>
+    <key name="download-finished-toast" type="b"><default>true</default><summary>Avisar quando um download termina</summary></key>
     <key name="enable-ai" type="b"><default>true</default><summary>Atividade de agentes de IA</summary></key>
     <key name="ai-finish-toast" type="b"><default>true</default><summary>Avisar quando um agente termina</summary></key>
     <key name="ai-usage-interval" type="i">
@@ -209,10 +291,14 @@
       <summary>Intervalo de atualização do uso de IA (min)</summary>
     </key>
     <key name="ai-process-scan" type="b"><default>true</default><summary>Detectar processos de IA (Codex, Gemini, Ollama...)</summary></key>
+    <key name="ai-finish-diff" type="b"><default>true</default><summary>Resumo do git diff no aviso de agente que terminou</summary></key>
+    <key name="ai-usage-alerts" type="b"><default>true</default><summary>Avisar ao passar de 80% e 95% de um limite do plano</summary></key>
+    <key name="ai-cost" type="b"><default>true</default><summary>Custo estimado do dia (preço de API) na aba IA</summary></key>
+    <key name="ai-rotate-agents" type="b"><default>true</default><summary>Vários agentes: a pílula mostra um de cada vez</summary></key>
 
     <!-- Abas -->
     <key name="tabs" type="as">
-      <default><![CDATA[['home', 'media', 'apps', 'controls', 'ai', 'notifications', 'timer']]]></default>
+      <default><![CDATA[['home', 'media', 'apps', 'controls', 'ai', 'notifications', 'timer', 'clipboard']]]></default>
       <summary>Abas visíveis e ordem</summary>
     </key>
 

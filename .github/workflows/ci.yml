@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Sintaxe, schema e testes unitários
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependências
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gjs nodejs libglib2.0-bin gettext
+      - run: make check
+      - run: make test
+
+  shell:
+    name: Testes no GNOME Shell headless (46)
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependências
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gnome-shell gnome-shell-extension-prefs \
+            dbus-x11 libglib2.0-bin gettext mutter at-spi2-core
+      - name: Testes de shell
+        run: make test-shell

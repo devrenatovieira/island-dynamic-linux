@@ -10,6 +10,7 @@ import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {_} from '../lib/i18n.js';
 import {label} from '../lib/utils.js';
 import {emptyState} from './common.js';
 
@@ -33,7 +34,7 @@ export class AppsTab {
             x_expand: true,
         });
         this.actor.add_child(this._grid);
-        this._empty = emptyState('focus-windows-symbolic', 'Nenhuma janela aberta');
+        this._empty = emptyState('focus-windows-symbolic', _('Nenhuma janela aberta'));
         this.actor.add_child(this._empty);
     }
 
@@ -66,7 +67,7 @@ export class AppsTab {
     }
 
     _hint(text) {
-        this._island._views.expanded._title.text = text ?? 'Apps e janelas';
+        this._island._views.expanded._title.text = text ?? _('Apps e janelas');
     }
 
     _thumb(win) {

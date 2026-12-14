@@ -11,6 +11,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
+import {_, fmt, ngettext} from '../lib/i18n.js';
 import {launchDesktop, readText, spawnCapture} from '../lib/utils.js';
 
 const POLL_S = 30;
@@ -27,9 +28,9 @@ function fmtBytes(b) {
 
 function mountLabel(path) {
     if (path === '/')
-        return 'o disco do sistema';
+        return _('o disco do sistema');
     if (path === GLib.get_home_dir())
-        return 'a pasta pessoal';
+        return _('a pasta pessoal');
     return path;
 }
 
@@ -298,15 +299,15 @@ export class SentinelService {
             if (this._strike('temp', hot) >= 2)
                 this._say('temp', 1, {
                     icon: 'dialog-warning-symbolic',
-                    title: `Processador a ${Math.round(temps.cpu)}°C`,
-                    subtitle: 'Está fervendo! Veja se a ventilação está livre ou feche o que estiver pesado.',
-                    actions: [{label: 'Ver processos', style: 'primary', onClick: () => this._openMonitor()}],
+                    title: fmt(_('Processador a {temp}°C'), {temp: Math.round(temps.cpu)}),
+                    subtitle: _('Está fervendo! Veja se a ventilação está livre ou feche o que estiver pesado.'),
+                    actions: [{label: _('Ver processos'), style: 'primary', onClick: () => this._openMonitor()}],
                 });
             if (temps.nvme !== null && temps.nvme >= 75)
                 this._say('nvme', 1, {
                     icon: 'drive-harddisk-solidstate-symbolic',
-                    title: `SSD a ${Math.round(temps.nvme)}°C`,
-                    subtitle: 'O SSD está quente; ele reduz a velocidade para se proteger.',
+                    title: fmt(_('SSD a {temp}°C'), {temp: Math.round(temps.nvme)}),
+                    subtitle: _('O SSD está quente; ele reduz a velocidade para se proteger.'),
                 });
 
             const busy = cpu !== null && cpu >= 0.85;
@@ -324,14 +325,17 @@ export class SentinelService {
 
     async _alertMemory(mem, level) {
         const [top] = await this._topProcesses('mem');
-        const actions = [{label: 'Ver processos', style: 'primary', onClick: () => this._openMonitor()}];
+        const actions = [{label: _('Ver processos'), style: 'primary', onClick: () => this._openMonitor()}];
         if (top?.own)
-            actions.push({label: `Fechar ${top.name}`, style: 'danger', onClick: () => this._terminate(top)});
+            actions.push({label: fmt(_('Fechar {app}'), {app: top.name}), style: 'danger', onClick: () => this._terminate(top)});
         this._say('mem', level, {
             icon: 'computer-chip-symbolic',
-            title: `Memória em ${Math.round(mem.pct * 100)}%`,
-            subtitle: `${top ? `${top.name} está usando ${fmtBytes(top.value)}. ` : ''}` +
-                `Restam ${fmtBytes(mem.avail)}${mem.swapPct > 0.5 ? `, swap ${Math.round(mem.swapPct * 100)}%` : ''}.`,
+            title: fmt(_('Memória em {pct}%'), {pct: Math.round(mem.pct * 100)}),
+            subtitle: (top ? `${fmt(_('{app} está usando {size}.'), {app: top.name, size: fmtBytes(top.value)})} ` : '') +
+                fmt(_('Restam {size}{swap}.'), {
+                    size: fmtBytes(mem.avail),
+                    swap: mem.swapPct > 0.5 ? fmt(_(', swap {pct}%'), {pct: Math.round(mem.swapPct * 100)}) : '',
+                }),
             actions,
         });
     }
@@ -339,12 +343,12 @@ export class SentinelService {
     _alertDisk(d, level, key) {
         this._say(key, level, {
             icon: 'drive-harddisk-symbolic',
-            title: level === 2 ? `Disco quase cheio: ${mountLabel(d.mount)}` : `Pouco espaço em ${mountLabel(d.mount)}`,
-            subtitle: `Só ${fmtBytes(d.free)} livres (${Math.round(d.pct * 100)}%). ` +
-                (d.mount === '/' ? 'Lixeira, cache e Downloads costumam ajudar.' : ''),
+            title: fmt(level === 2 ? _('Disco quase cheio: {disk}') : _('Pouco espaço em {disk}'), {disk: mountLabel(d.mount)}),
+            subtitle: `${fmt(_('Só {size} livres ({pct}%).'), {size: fmtBytes(d.free), pct: Math.round(d.pct * 100)})} ` +
+                (d.mount === '/' ? _('Lixeira, cache e Downloads costumam ajudar.') : ''),
             actions: [
-                {label: 'Ver o que ocupa', style: 'primary', onClick: () => launchDesktop('org.gnome.baobab.desktop', ['baobab'])},
-                {label: 'Esvaziar lixeira', onClick: () => this._emptyTrash()},
+                {label: _('Ver o que ocupa'), style: 'primary', onClick: () => launchDesktop('org.gnome.baobab.desktop', ['baobab'])},
+                {label: _('Esvaziar lixeira'), onClick: () => this._emptyTrash()},
             ],
         });
     }
@@ -354,19 +358,19 @@ export class SentinelService {
         if (!top || top.value < 0.5) {
             this._say('cpu', 1, {
                 icon: 'speedometer-symbolic',
-                title: `Processador em ${Math.round(cpu * 100)}% há 2 minutos`,
-                subtitle: 'Vários processos dividindo o trabalho.',
-                actions: [{label: 'Ver processos', style: 'primary', onClick: () => this._openMonitor()}],
+                title: fmt(_('Processador em {pct}% há 2 minutos'), {pct: Math.round(cpu * 100)}),
+                subtitle: _('Vários processos dividindo o trabalho.'),
+                actions: [{label: _('Ver processos'), style: 'primary', onClick: () => this._openMonitor()}],
             });
             return;
         }
-        const actions = [{label: 'Ver processos', style: 'primary', onClick: () => this._openMonitor()}];
+        const actions = [{label: _('Ver processos'), style: 'primary', onClick: () => this._openMonitor()}];
         if (top.own)
-            actions.push({label: `Fechar ${top.name}`, style: 'danger', onClick: () => this._terminate(top)});
+            actions.push({label: fmt(_('Fechar {app}'), {app: top.name}), style: 'danger', onClick: () => this._terminate(top)});
         this._say(`cpu`, 1, {
             icon: 'speedometer-symbolic',
-            title: `${top.name} está puxando o processador`,
-            subtitle: `Usando ${Math.min(100, Math.round(top.value * 100))}% de um núcleo há uns 2 minutos (total ${Math.round(cpu * 100)}%).`,
+            title: fmt(_('{app} está puxando o processador'), {app: top.name}),
+            subtitle: fmt(_('Usando {pct}% de um núcleo há uns 2 minutos (total {total}%).'), {pct: Math.min(100, Math.round(top.value * 100)), total: Math.round(cpu * 100)}),
             actions,
         });
     }
@@ -384,9 +388,9 @@ export class SentinelService {
             this._baselineUnits.add(u.unit);
             this._say(`unit:${u.unit}`, 1, {
                 icon: 'dialog-warning-symbolic',
-                title: `Serviço falhou: ${u.unit}`,
-                subtitle: u.user ? 'Um serviço da sua sessão parou com erro.' : 'Um serviço do sistema parou com erro.',
-                actions: [{label: 'Ver log', style: 'primary', onClick: () => this._openLog(u)}],
+                title: fmt(_('Serviço falhou: {unit}'), {unit: u.unit}),
+                subtitle: u.user ? _('Um serviço da sua sessão parou com erro.') : _('Um serviço do sistema parou com erro.'),
+                actions: [{label: _('Ver log'), style: 'primary', onClick: () => this._openLog(u)}],
             });
         }
         for (const old of [...this._baselineUnits]) {
@@ -446,13 +450,13 @@ export class SentinelService {
         Gio.Subprocess.new(['gio', 'trash', '--empty'], Gio.SubprocessFlags.NONE).wait_async(null, (p, res) => {
             try {
                 p.wait_finish(res);
-                this._island.toast({kind: 'banner', mood: 'happy', icon: 'user-trash-symbolic', title: 'Lixeira esvaziada', duration: 3000});
+                this._island.toast({kind: 'banner', mood: 'happy', icon: 'user-trash-symbolic', title: _('Lixeira esvaziada'), duration: 3000});
             } catch {}
         });
     }
 
     _openLog(u) {
-        const cmd = `journalctl ${u.user ? '--user ' : ''}-u ${GLib.shell_quote(u.unit)} -n 80 --no-pager; echo; read -p "Enter para fechar"`;
+        const cmd = `journalctl ${u.user ? '--user ' : ''}-u ${GLib.shell_quote(u.unit)} -n 80 --no-pager; echo; read -p ${GLib.shell_quote(_('Enter para fechar'))}`;
         launchDesktop('org.gnome.Ptyxis.desktop', ['ptyxis', '--', 'bash', '-c', cmd]);
     }
 
@@ -465,18 +469,18 @@ export class SentinelService {
         const cpu = await this._cpu() ?? 0;
         const issues = [];
         const fine = [];
-        const memTxt = `RAM ${Math.round(mem.pct * 100)}% (${fmtBytes(mem.used)} de ${fmtBytes(mem.total)})`;
+        const memTxt = fmt(_('RAM {pct}% ({used} de {total})'), {pct: Math.round(mem.pct * 100), used: fmtBytes(mem.used), total: fmtBytes(mem.total)});
         (mem.pct >= 0.9 ? issues : fine).push(memTxt);
         for (const d of disks) {
             if (d.mount === '/boot/efi')
                 continue;
-            const txt = `${d.mount === '/' ? 'Disco' : d.mount} ${fmtBytes(d.free)} livres`;
+            const txt = fmt(_('{disk} {size} livres'), {disk: d.mount === '/' ? _('Disco') : d.mount, size: fmtBytes(d.free)});
             (d.pct < 0.1 ? issues : fine).push(txt);
         }
         if (temps.cpu !== null)
             (temps.cpu >= 90 ? issues : fine).push(`CPU ${Math.round(temps.cpu)}°C`);
         if (units.length)
-            issues.push(`${units.length} serviço${units.length > 1 ? 's' : ''} com falha (${units.map(u => u.unit).slice(0, 2).join(', ')})`);
+            issues.push(fmt(ngettext('{n} serviço com falha ({units})', '{n} serviços com falha ({units})', units.length), {n: units.length, units: units.map(u => u.unit).slice(0, 2).join(', ')}));
         const ok = issues.length === 0;
         this._island.toast({
             id: 'sentinel-checkup',
@@ -484,15 +488,15 @@ export class SentinelService {
             mood: ok ? 'happy' : 'alert',
             icon: ok ? 'emblem-ok-symbolic' : 'dialog-warning-symbolic',
             accent: ok ? '#30d158' : '#ff9f0a',
-            title: ok ? 'Tudo em ordem por aqui!' : `Achei ${issues.length} coisa${issues.length > 1 ? 's' : ''} para olhar`,
+            title: ok ? _('Tudo em ordem por aqui!') : fmt(ngettext('Achei {n} coisa para olhar', 'Achei {n} coisas para olhar', issues.length), {n: issues.length}),
             subtitle: [...issues, ...fine].join(' · '),
-            detail: cpu > 0.6 ? `Processador em ${Math.round(cpu * 100)}% agora.` : undefined,
+            detail: cpu > 0.6 ? fmt(_('Processador em {pct}% agora.'), {pct: Math.round(cpu * 100)}) : undefined,
             duration: 9000,
             closable: true,
             actions: ok ? []
                 : issues.length === 1 && units.length
-                    ? [{label: 'Ver log', style: 'primary', onClick: () => this._openLog(units[0])}]
-                    : [{label: 'Ver processos', style: 'primary', onClick: () => this._openMonitor()}],
+                    ? [{label: _('Ver log'), style: 'primary', onClick: () => this._openLog(units[0])}]
+                    : [{label: _('Ver processos'), style: 'primary', onClick: () => this._openMonitor()}],
             tab: 'home',
         });
     }

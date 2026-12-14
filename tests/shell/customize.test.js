@@ -6,7 +6,7 @@
     const isl = ext.stateObj._island;
     const set = isl.settings;
     const KEYS = ['notification-hover-preview', 'media-hover-solo', 'web-video-seek', 'web-site-icon',
-        'home-storage', 'marquee-names', 'ai-usage-countdown', 'controls-audio-tiles'];
+        'home-storage', 'marquee-names', 'ai-usage-countdown', 'controls-audio-tiles', 'tab-switch-on-hover'];
     const check = (cond, msg) => {
         if (!cond)
             throw new Error(msg);
@@ -69,6 +69,13 @@
         // storage card and audio tiles
         isl.expand('home', {modal: false});
         await pause(600);
+        // tab switching on hover: off means only a click selects
+        const exp = isl._views.expanded;
+        const savedTrail = exp._trail;
+        exp._trail = [[0, 0], [1, 0]];
+        exp._onTabHover('controls');
+        exp._trail = savedTrail;
+        check(exp.currentTab === 'home', `hover ainda troca de aba: ${exp.currentTab}`);
         check(!isl._views.expanded._page('home')._storage.actor.visible, 'armazenamento continua visível');
         isl.expand('controls', {modal: false});
         await pause(600);

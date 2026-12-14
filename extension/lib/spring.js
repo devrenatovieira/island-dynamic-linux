@@ -10,6 +10,8 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {shouldAnimate} from './motion.js';
+
 export const MOTION = {
     // stiffness, damping ratio (<1 bounces)
     smooth: {stiffness: 170, dampingRatio: 0.86},
@@ -74,6 +76,8 @@ export class SpringSystem {
             this._springs.set(name, new Spring(value));
         this._timeline = null;
         this._last = 0;
+        // honour the system's "reduce animation" (setting motion-follow-system)
+        this.followSystem = true;
     }
 
     configure(params) {
@@ -98,7 +102,8 @@ export class SpringSystem {
 
     /** Set targets; with immediate=true (or animations disabled) jump there. */
     setTargets(targets, {immediate = false, kick = null} = {}) {
-        const animate = !immediate && St.Settings.get().enable_animations;
+        const animate = shouldAnimate({immediate, followSystem: this.followSystem,
+            systemAnimations: St.Settings.get().enable_animations});
         for (const [name, value] of Object.entries(targets)) {
             const spring = this._springs.get(name);
             if (!spring)
@@ -116,6 +121,16 @@ export class SpringSystem {
             this._start();
         else
             this._onFrame(this.values());
+    }
+
+    /** Jump every spring to its target now (animations were just turned off). */
+    settle() {
+        if (!this._timeline)
+            return;
+        this._stop();
+        for (const spring of this._springs.values())
+            spring.jump(spring.target);
+        this._onFrame(this.values());
     }
 
     _start() {
