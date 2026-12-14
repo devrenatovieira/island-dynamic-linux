@@ -78,7 +78,9 @@ function normalizeState(s) {
     s = String(s ?? '').toLowerCase();
     if (['busy', 'running', 'working', 'thinking', 'active', 'generating'].includes(s))
         return 'busy';
-    if (['idle', 'done', 'finished', 'ready', 'stopped', 'completed'].includes(s))
+    // Claude Code says "shell" while it sits at the prompt with a background
+    // command running: nobody is working and nobody needs you
+    if (['idle', 'done', 'finished', 'ready', 'stopped', 'completed', 'shell'].includes(s))
         return 'idle';
     if (!s)
         return 'idle';

@@ -139,6 +139,11 @@ def run_hook(args):
     state = HOOK_STATE.get(event, "busy")
     if state is None:
         return 0
+    # "Claude is waiting for your input" after a minute at the prompt is not a
+    # request: the session is simply idle (only permission prompts and
+    # questions want you)
+    if event == "Notification" and payload.get("notification_type") in ("idle_prompt", "auth_success"):
+        state = "idle"
     cwd = payload.get("cwd") or os.getcwd()
     message = payload.get("message") if event == "Notification" else None
     write(agent_id, {"tool": args.tool, "state": state, "cwd": cwd,
