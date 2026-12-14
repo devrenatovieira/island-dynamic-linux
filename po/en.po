@@ -2101,3 +2101,51 @@ msgstr "Could not build it: {error}"
 #: extension/wrappedPage.js:118
 msgid "Retrospectiva pronta"
 msgstr "Your recap is ready"
+
+#: extension/prefs.js:477
+msgid "Tempo de chamada"
+msgstr "Call time"
+
+#: extension/prefs.js:477
+msgid "Com o microfone ou a câmera em uso, mostra há quanto tempo a chamada está rolando"
+msgstr "While the microphone or camera is in use, shows how long the call has been going"
+
+#: extension/prefs.js:291
+msgid "Clicar numa atividade abre só a tela dela"
+msgstr "Clicking an activity opens only its page"
+
+#: extension/prefs.js:291
+msgid "Sem a barra de abas; desligado, abre a ilha inteira nessa aba"
+msgstr "No tab bar; off, opens the whole island on that tab"
+
+#: extension/views/expanded.js:86
+msgid "Sair"
+msgstr "Log Out"
+
+#: extension/prefs.js:296
+msgid "Botão Sair (encerrar sessão)"
+msgstr "Log Out button"
+
+#: extension/prefs.js:296
+msgid "Junto de Suspender, Reiniciar e Desligar; o GNOME pede confirmação"
+msgstr "Next to Suspend, Restart and Power Off; GNOME asks for confirmation"
+
+#: extension/prefs.js:413
+msgid "Tamanho do texto"
+msgstr "Text size"
+
+#: extension/prefs.js:413
+msgid "Pequeno"
+msgstr "Small"
+
+#: extension/prefs.js:413
+msgid "Grande"
+msgstr "Large"
+
+#: extension/prefs.js:413
+msgid "Muito grande"
+msgstr "Extra large"
+
+#: extension/prefs.js:413
+msgid "Vale para tudo na ilha; nos maiores, a ilha aberta fica mais larga"
+msgstr "Applies to the whole island; at the larger sizes the open island gets wider"

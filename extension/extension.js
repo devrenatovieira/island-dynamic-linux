@@ -27,6 +27,7 @@ import {TimerService} from './services/timer.js';
 import {PrivacyService} from './services/privacy.js';
 import {MeetingsService} from './services/meetings.js';
 import {ProgressService} from './services/progress.js';
+import {TextSizeService} from './services/textsize.js';
 
 export default class DynamicIslandExtension extends Extension {
     enable() {
@@ -42,6 +43,7 @@ export default class DynamicIslandExtension extends Extension {
                 console.error(`[ilha] serviço "${name}" falhou: ${e.message}\n${e.stack}`);
             }
         };
+        make('textsize', () => new TextSizeService(this._island, this._settings, this.path));
         make('system', () => new SystemService(this._island));
         make('audio', () => new AudioService(this._island));
         make('media', () => new MediaService(this._island, this._settings));

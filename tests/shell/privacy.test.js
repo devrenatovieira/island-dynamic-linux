@@ -34,9 +34,28 @@
 
         h.emit('stopped');
         check(!svc.state.screen && !isl.hasActivity('privacy'), 'parar o compartilhamento não tirou o indicador');
+
+        // a call: the mic in use shows the app and the time since it started
+        const realOutputs = svc._micOutputs;
+        svc._micOutputs = () => [{appId: 'zoom', name: 'Zoom'}];
+        try {
+            svc._sync();
+            check(svc.state.mic[0] === 'Zoom' && isl.hasActivity('privacy'), 'microfone em uso não mostrou o indicador');
+            check(/^0:0[0-9]$/.test(svc.callTime()), `tempo de chamada inesperado: "${svc.callTime()}"`);
+            check(svc._tickId, 'relógio da chamada não está rodando');
+            set.set_boolean('privacy-call-timer', false);
+            check(!svc._tickId && isl.hasActivity('privacy'), 'desligar o tempo não parou o relógio');
+            set.set_boolean('privacy-call-timer', true);
+            check(svc._tickId, 'religar o tempo não voltou');
+        } finally {
+            svc._micOutputs = realOutputs;
+            svc._sync();
+        }
+        check(!svc._tickId && !isl.hasActivity('privacy'), 'fim da chamada não tirou o relógio');
     };
     const finish = r => {
         set.reset('enable-privacy');
+        set.reset('privacy-call-timer');
         globalThis.__result = r;
     };
     run().then(() => finish('ok'), e => finish(e.message));

@@ -1097,21 +1097,30 @@ export class Island extends EventEmitter {
         this._pressTab = null;
         if (this._toast) {
             const t = this._toast;
-            this.expand(t.tab ?? (t.kind === 'osd' ? 'controls' : 'notifications'));
+            this._expandClicked(t.tab ?? (t.kind === 'osd' ? 'controls' : 'notifications'));
             return;
         }
         if (pressTab) {
-            this.expand(pressTab);
+            this._expandClicked(pressTab);
             return;
         }
-        this.expand(this._topActivity()?.tab ?? null);
+        this._expandClicked(this._topActivity()?.tab ?? null);
     }
 
     onBubbleClicked(activity) {
         if (activity?.onClick)
             activity.onClick();
         else
-            this.expand(activity?.tab ?? null);
+            this._expandClicked(activity?.tab ?? null);
+    }
+
+    /**
+     * A click on something with its own tab (music, timer, a notice, the
+     * status icons) opens only that page, without the tab bar; a click on
+     * the plain island opens it whole. Switched off: always whole.
+     */
+    _expandClicked(tab) {
+        this.expand(tab, {solo: Boolean(tab) && this._settings.get_boolean('click-opens-solo')});
     }
 
     _onScroll(event) {

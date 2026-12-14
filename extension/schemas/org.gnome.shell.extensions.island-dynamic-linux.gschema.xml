@@ -158,6 +158,26 @@
       <default>true</default>
       <summary>Mouse no ícone da música abre só o player</summary>
     </key>
+    <key name="text-size" type="s">
+      <choices>
+        <choice value="small"/>
+        <choice value="normal"/>
+        <choice value="large"/>
+        <choice value="larger"/>
+      </choices>
+      <default>'normal'</default>
+      <summary>Tamanho do texto da ilha</summary>
+      <description>small 90%, normal 100%, large 115%, larger 130%; a ilha aberta alarga junto nos maiores.</description>
+    </key>
+    <key name="show-logout" type="b">
+      <default>true</default>
+      <summary>Botão Sair (encerrar sessão) junto de Suspender, Reiniciar e Desligar</summary>
+    </key>
+    <key name="click-opens-solo" type="b">
+      <default>true</default>
+      <summary>Clicar numa atividade abre só a tela dela</summary>
+      <description>Música, timer, avisos e os ícones de status abrem só a própria tela, sem a barra de abas. Desligado: abre a ilha inteira nessa aba.</description>
+    </key>
     <key name="web-video-seek" type="b">
       <default>true</default>
       <summary>Botões ±10 s em vídeos da web</summary>
@@ -275,6 +295,7 @@
     <key name="enable-timer" type="b"><default>true</default><summary>Timer</summary></key>
     <key name="timer-focus-dnd" type="b"><default>true</default><summary>Pomodoro Foco liga o Não perturbe enquanto roda</summary></key>
     <key name="enable-privacy" type="b"><default>true</default><summary>Indicador de privacidade (microfone, câmera, tela)</summary></key>
+    <key name="privacy-call-timer" type="b"><default>true</default><summary>Tempo de chamada ao lado do indicador de privacidade (microfone ou câmera em uso)</summary></key>
     <key name="enable-meetings" type="b"><default>true</default><summary>Próxima reunião da agenda</summary></key>
     <key name="meeting-lead-minutes" type="i">
       <range min="1" max="60"/>

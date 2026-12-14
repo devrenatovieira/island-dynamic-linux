@@ -233,6 +233,12 @@ export class SystemService extends EventEmitter {
         spawnDetached(['gnome-session-quit', '--reboot']);
     }
 
+    /** GNOME's own dialog asks for confirmation (with a countdown) before logging out. */
+    logOut() {
+        this._island.collapse();
+        spawnDetached(['gnome-session-quit', '--logout']);
+    }
+
     powerOff() {
         this._island.collapse();
         spawnDetached(['gnome-session-quit', '--power-off']);

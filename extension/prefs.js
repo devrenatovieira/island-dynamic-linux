@@ -288,10 +288,12 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         behaviour.add(switchRow(settings, 'notification-hover-preview', _('Prévia da notificação no mouse'), _('Mostra o texto inteiro; some quando o mouse sai')));
         behaviour.add(switchRow(settings, 'tab-switch-on-hover', _('Passar o mouse nas abas troca de aba'), _('Desligado: clique na aba para selecioná-la')));
         behaviour.add(switchRow(settings, 'media-hover-solo', _('Mouse no ícone da música abre só o player'), _('Sem as outras abas, só a música')));
+        behaviour.add(switchRow(settings, 'click-opens-solo', _('Clicar numa atividade abre só a tela dela'), _('Sem a barra de abas; desligado, abre a ilha inteira nessa aba')));
         behaviour.add(switchRow(settings, 'marquee-names', _('Nomes longos rolam como letreiro'), _('Desligado: o nome é cortado com reticências')));
         behaviour.add(switchRow(settings, 'home-storage', _('Armazenamento na aba Início'), _('Clique nele para ver todos os discos')));
         behaviour.add(switchRow(settings, 'home-recent-files', _('Arquivos recentes na aba Início'), _('Os últimos 5 abertos; um clique abre com o app padrão')));
         behaviour.add(switchRow(settings, 'home-note', _('Nota rápida na aba Início'), _('Salva só neste computador, em ~/.local/share/island-dynamic-linux/note.txt')));
+        behaviour.add(switchRow(settings, 'show-logout', _('Botão Sair (encerrar sessão)'), _('Junto de Suspender, Reiniciar e Desligar; o GNOME pede confirmação')));
         behaviour.add(switchRow(settings, 'controls-audio-tiles', _('Saída de áudio e microfone nos controles'), _('Logo abaixo de Wi-Fi e Bluetooth')));
         behaviour.add(spinRow(settings, 'hover-delay', _('Atraso do hover (ms)'), 0, 2000, 50));
         behaviour.add(spinRow(settings, 'collapse-delay', _('Recolher após sair (ms)'), 0, 5000, 50));
@@ -408,6 +410,9 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         motion.add(switchRow(settings, 'media-glow', _('Brilho com a cor da capa'), _('A ilha ganha um halo na cor do álbum que está tocando')));
         motion.add(switchRow(settings, 'media-tint', _('Ilha na cor da capa'), _('Com música em destaque, o fundo da ilha fica num tom escuro da cor do álbum')));
         motion.add(spinRow(settings, 'island-opacity', _('Opacidade do fundo (%)'), 60, 100, 1));
+        motion.add(comboRow(settings, 'text-size', _('Tamanho do texto'), [
+            ['small', _('Pequeno')], ['normal', _('Normal')], ['large', _('Grande')], ['larger', _('Muito grande')],
+        ], _('Vale para tudo na ilha; nos maiores, a ilha aberta fica mais larga')));
         motion.add(comboRow(settings, 'theme', _('Tema'), [
             ['classic', _('Clássico')], ['glass', _('Vidro (translúcido com desfoque)')],
             ['glow', _('Contorno brilhante')], ['minimal', _('Minimalista')],
@@ -474,6 +479,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         live.add(switchRow(settings, 'enable-timer', _('Timer')));
         live.add(switchRow(settings, 'timer-focus-dnd', _('Foco liga o Não perturbe'), _('Enquanto o Pomodoro Foco roda; depois volta como estava')));
         live.add(switchRow(settings, 'enable-privacy', _('Indicador de privacidade'), _('Ponto laranja (microfone), verde (câmera) e roxo (tela compartilhada) com o nome do app')));
+        live.add(switchRow(settings, 'privacy-call-timer', _('Tempo de chamada'), _('Com o microfone ou a câmera em uso, mostra há quanto tempo a chamada está rolando')));
         live.add(switchRow(settings, 'enable-meetings', _('Próxima reunião'), _('Da agenda do GNOME; botão Entrar quando houver link do Meet, Teams ou Zoom')));
         live.add(spinRow(settings, 'meeting-lead-minutes', _('Mostrar a reunião antes (min)'), 1, 60, 1));
         live.add(switchRow(settings, 'enable-progress', _('Progresso de apps'), _('Downloads e cópias de arquivos com anel de progresso')));

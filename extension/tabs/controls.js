@@ -130,11 +130,14 @@ export class ControlsTab {
             const b = new St.Button({style_class: 'dil-icon-button dil-action', child: box, can_focus: true, accessible_name: name});
             b.connect('clicked', () => fn());
             actions.add_child(b);
+            return b;
         };
         act('applets-screenshooter-symbolic', _('Captura'), () => s.system.screenshot());
         act('org.gnome.Settings-symbolic', _('Ajustes'), () => s.system.openSettings());
         act('system-lock-screen-symbolic', _('Bloquear'), () => s.system.lock());
         act('weather-clear-night-symbolic', _('Suspender'), () => s.system.suspend());
+        const logOut = act('system-log-out-symbolic', _('Sair'), () => s.system.logOut());
+        island.settings.bind('show-logout', logOut, 'visible', Gio.SettingsBindFlags.GET);
         act('system-reboot-symbolic', _('Reiniciar'), () => s.system.reboot());
         act('system-shutdown-symbolic', _('Desligar'), () => s.system.powerOff());
         this._main.add_child(actions);

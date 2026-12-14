@@ -2062,3 +2062,51 @@ msgstr ""
 #: extension/wrappedPage.js:118
 msgid "Retrospectiva pronta"
 msgstr ""
+
+#: extension/prefs.js:477
+msgid "Tempo de chamada"
+msgstr ""
+
+#: extension/prefs.js:477
+msgid "Com o microfone ou a câmera em uso, mostra há quanto tempo a chamada está rolando"
+msgstr ""
+
+#: extension/prefs.js:291
+msgid "Clicar numa atividade abre só a tela dela"
+msgstr ""
+
+#: extension/prefs.js:291
+msgid "Sem a barra de abas; desligado, abre a ilha inteira nessa aba"
+msgstr ""
+
+#: extension/views/expanded.js:86
+msgid "Sair"
+msgstr ""
+
+#: extension/prefs.js:296
+msgid "Botão Sair (encerrar sessão)"
+msgstr ""
+
+#: extension/prefs.js:296
+msgid "Junto de Suspender, Reiniciar e Desligar; o GNOME pede confirmação"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Tamanho do texto"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Pequeno"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Grande"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Muito grande"
+msgstr ""
+
+#: extension/prefs.js:413
+msgid "Vale para tudo na ilha; nos maiores, a ilha aberta fica mais larga"
+msgstr ""

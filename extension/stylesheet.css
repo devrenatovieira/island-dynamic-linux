@@ -34,6 +34,9 @@
 .dil-ring-icon { color: #ff9f0a; }
 .dil-privacy-dots { spacing: 0; }
 .dil-live-privacy { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.75); max-width: 120px; }
+.dil-privacy-call { spacing: 6px; }
+.dil-privacy-call .dil-live-privacy { max-width: 90px; }
+.dil-privacy-clock { font-size: 12px; }
 .dil-meeting-icon { color: #0a84ff; }
 .dil-live-progress { color: #0a84ff; }
 .dil-progress-icon { color: #0a84ff; }
@@ -202,11 +205,11 @@
 .dil-sliders { spacing: 4px; padding: 8px 12px; }
 .dil-slider-row { spacing: 8px; }
 .dil-slider-icon { color: rgba(255,255,255,0.85); padding: 0 7px; }
-.dil-actions { spacing: 6px; }
+.dil-actions { spacing: 4px; }
 .dil-quick-actions { spacing: 6px; padding-top: 8px; }
-.dil-action { background-color: rgba(255,255,255,0.08); padding: 8px 2px; border-radius: 14px; min-width: 62px; }
+.dil-action { background-color: rgba(255,255,255,0.08); padding: 8px 1px; border-radius: 14px; min-width: 52px; }
 .dil-action-content { spacing: 4px; }
-.dil-action-label { font-size: 10.5px; color: rgba(255,255,255,0.78); text-align: center; }
+.dil-action-label { font-size: 10px; color: rgba(255,255,255,0.78); text-align: center; }
 .dil-sub-head { spacing: 6px; }
 .dil-sub-title { font-size: 13.5px; font-weight: 800; }
 

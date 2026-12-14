@@ -42,3 +42,25 @@ export function privacyText({mic = [], camera = false, screen = false} = {}) {
         return _('Tela compartilhada');
     return '';
 }
+
+/** A call is the microphone or the camera in use (a shared screen alone is not). */
+export function inCall({mic = [], camera = false} = {}) {
+    return mic.length > 0 || camera;
+}
+
+/**
+ * When the current call started (ms), or 0 with no call. A call that drops
+ * for less than `graceMs` (an app reopening its stream) keeps its start.
+ * prev: {start, endedAt}; returns the next {start, endedAt}.
+ */
+export function callClock(prev, active, now, graceMs = 10000) {
+    const {start = 0, endedAt = 0} = prev ?? {};
+    if (active) {
+        if (start && (!endedAt || now - endedAt <= graceMs))
+            return {start, endedAt: 0};
+        return {start: now, endedAt: 0};
+    }
+    if (!start)
+        return {start: 0, endedAt: 0};
+    return {start, endedAt: endedAt || now};
+}

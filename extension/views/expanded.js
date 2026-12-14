@@ -3,6 +3,7 @@
 // buttons, and one page at a time underneath.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
@@ -82,6 +83,9 @@ export class ExpandedView {
         this._powerBar = new St.BoxLayout({style_class: 'dil-power-bar', x_align: Clutter.ActorAlign.END, visible: false});
         this._powerBar.add_child(pill(_('Reiniciar'), {icon: 'system-reboot-symbolic', onClick: () => system().reboot()}));
         this._powerBar.add_child(pill(_('Suspender'), {icon: 'weather-clear-night-symbolic', onClick: () => system().suspend()}));
+        const logOut = pill(_('Sair'), {icon: 'system-log-out-symbolic', onClick: () => system().logOut()});
+        island.settings.bind('show-logout', logOut, 'visible', Gio.SettingsBindFlags.GET);
+        this._powerBar.add_child(logOut);
         this._powerBar.add_child(pill(_('Desligar'), {icon: 'system-shutdown-symbolic', styleClass: 'dil-pill-danger', onClick: () => system().powerOff()}));
         this._pageBox = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'dil-page-box'});
         this.actor.add_child(header);
