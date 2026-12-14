@@ -81,10 +81,25 @@ export function slider(island, value, onChange, accent = null) {
         if (!s._dilSyncing)
             onChange(s.value);
     });
+    // a value set off stage waits for the slider to show (see setSliderValue)
+    s.connect('notify::mapped', () => {
+        if (s.mapped && s._dilPending !== undefined) {
+            const v = s._dilPending;
+            s._dilPending = undefined;
+            setSliderValue(s, v);
+        }
+    });
     return s;
 }
 
 export function setSliderValue(s, v) {
+    // the shell's BarLevel repaints right away and reads colours that exist only
+    // once it has a style: hidden or off stage (shutdown) that throws in the paint
+    if (!s.mapped) {
+        s._dilPending = v;
+        return;
+    }
+    s._dilPending = undefined;
     s._dilSyncing = true;
     s.value = v;
     s._dilSyncing = false;

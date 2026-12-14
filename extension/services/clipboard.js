@@ -71,8 +71,11 @@ export class ClipboardService extends EventEmitter {
                 const size = bytes?.get_size() ?? 0;
                 if (!size || size > MAX_IMAGE)
                     return;
-                const sum = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA1, bytes);
-                done({kind: 'image', key: `i:${sum}`, bytes});
+                // St frees these bytes once the callback returns: keep our own copy,
+                // or the history page later reads freed memory and the shell crashes
+                const own = new GLib.Bytes(bytes.toArray());
+                const sum = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA1, own);
+                done({kind: 'image', key: `i:${sum}`, bytes: own});
             });
         } else {
             this._clipboard.get_text(CLIPBOARD, (_c, text) => {
