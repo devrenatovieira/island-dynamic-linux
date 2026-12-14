@@ -2257,3 +2257,135 @@ msgstr "Pair"
 #: extension/tabs/controls.js
 msgid "Cancelar"
 msgstr "Cancel"
+
+#: extension/prefs.js
+msgid "Som de qualquer app"
+msgstr "Sound from any app"
+
+#: extension/prefs.js
+msgid "Jogos, chamadas, páginas e players sem MPRIS também aparecem (precisa de pactl e parec)"
+msgstr "Games, calls, web pages and players without MPRIS show up too (needs pactl and parec)"
+
+#: extension/prefs.js
+msgid "Várias coisas tocando: mostrar uma de cada vez"
+msgstr "Several things playing: show one at a time"
+
+#: extension/prefs.js
+msgid "A pílula mostra o nome inteiro de cada uma e passa para a próxima"
+msgstr "The pill shows each full name, then moves on to the next"
+
+#: extension/tabs/media.js
+msgid "Também tocando"
+msgstr "Also playing"
+
+#: extension/prefs.js
+msgid "Agentes parados: só o ícone da IA"
+msgstr "Idle agents: just the AI icon"
+
+#: extension/prefs.js
+msgid "Sem o nome da sessão; música e outras atividades ficam na frente"
+msgstr "No session name; music and other activities come first"
+
+#: extension/prefs.js
+msgid "Equalizador e brilho da IA"
+msgstr "Equalizer and AI sparkle"
+
+#: extension/prefs.js
+msgid "Leves (recomendado)"
+msgstr "Light (recommended)"
+
+#: extension/prefs.js
+msgid "Suaves"
+msgstr "Smooth"
+
+#: extension/prefs.js
+msgid "Parados"
+msgstr "Still"
+
+#: extension/prefs.js
+msgid "Leves redesenham poucas vezes por segundo e quase não gastam CPU; suaves gastam mais"
+msgstr "Light redraws a few times a second and barely uses CPU; smooth uses more"
+
+#: extension/services/power.js
+msgid "Não deu para mudar a carga da bateria"
+msgstr "Couldn't change the battery charging"
+
+#: extension/services/power.js
+msgid "O firmware recusou esses limites"
+msgstr "The firmware refused these limits"
+
+#: extension/services/power.js
+msgid "Proteção da bateria não instalada"
+msgstr "Battery protection not installed"
+
+#: extension/services/power.js
+msgid "É preciso a senha de administrador uma vez"
+msgstr "The administrator password is needed once"
+
+#: extension/services/power.js
+msgid "Bateria em repouso"
+msgstr "Battery resting"
+
+#: extension/services/power.js
+msgid "{pct}% · usando a energia da tomada"
+msgstr "{pct}% · running on the charger"
+
+#: extension/services/power.js
+msgid "Na tomada · bateria em repouso"
+msgstr "Plugged in · battery resting"
+
+#: extension/services/power.js
+msgid "Volta a carregar abaixo de {start}%"
+msgstr "Charges again below {start}%"
+
+#: extension/tabs/controls.js
+msgid "Proteger bateria"
+msgstr "Protect battery"
+
+#: extension/tabs/controls.js
+msgid "Toque para ativar (pede senha uma vez)"
+msgstr "Tap to turn on (asks for the password once)"
+
+#: extension/tabs/controls.js
+msgid "Em repouso · na tomada"
+msgstr "Resting · plugged in"
+
+#: extension/tabs/controls.js
+msgid "Carregando até {end}%"
+msgstr "Charging up to {end}%"
+
+#: extension/prefs.js
+msgid "Na tomada, o notebook usa só a energia do carregador e a bateria fica em repouso"
+msgstr "When plugged in, the laptop runs on the charger only and the battery rests"
+
+#: extension/prefs.js
+msgid "Este computador não permite limitar a carga da bateria"
+msgstr "This computer can't limit the battery charge"
+
+#: extension/prefs.js
+msgid "Para de carregar no limite; a primeira vez pede a senha de administrador"
+msgstr "Stops charging at the limit; the first time asks for the administrator password"
+
+#: extension/prefs.js
+msgid "Para de carregar em (%)"
+msgstr "Stop charging at (%)"
+
+#: extension/prefs.js
+msgid "100 = carga completa"
+msgstr "100 = full charge"
+
+#: extension/prefs.js
+msgid "Volta a carregar abaixo de (%)"
+msgstr "Charge again below (%)"
+
+#: extension/prefs.js
+msgid "Dell aceita de 50 a 95, sempre 5 abaixo do limite"
+msgstr "Dell accepts 50 to 95, always 5 below the limit"
+
+#: extension/prefs.js
+msgid "Avisar quando a bateria entra em repouso"
+msgstr "Tell me when the battery starts resting"
+
+#: extension/prefs.js
+msgid "Botão nos Controles"
+msgstr "Button in Controls"

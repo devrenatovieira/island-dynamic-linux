@@ -23,6 +23,7 @@ import {LiveView, Bubble} from '../views/live.js';
 import {ToastView} from '../views/toast.js';
 import {ExpandedView} from '../views/expanded.js';
 import {Mascot} from './mascot.js';
+import {setOrnamentMode} from './widgets.js';
 
 export const IDLE_HEIGHT = 30;
 const MAX_RADIUS = 34;
@@ -95,6 +96,7 @@ export class Island extends EventEmitter {
         Main.panel.connectObject('notify::height', () => this._applyFrame(this._springs.values()), this);
         this._settings.connectObject(
             'changed::motion', () => this._applyMotion(),
+            'changed::live-animations', () => this._applyMotion(),
             'changed::position', () => this.relayout(),
             'changed::vertical-offset', () => this.relayout(),
             'changed::monitor', () => this._onMonitorSetting(),
@@ -240,6 +242,9 @@ export class Island extends EventEmitter {
     }
 
     _applyMotion() {
+        // the system's "reduce animation" (when followed) stills the ornaments too
+        const reduced = this._settings.get_boolean('motion-follow-system') && !St.Settings.get().enable_animations;
+        setOrnamentMode(reduced ? 'off' : this._settings.get_string('live-animations'));
         const motion = MOTION[this._settings.get_string('motion')] ?? MOTION.normal;
         this._springs.configure(motion);
         this._springs.followSystem = this._settings.get_boolean('motion-follow-system');

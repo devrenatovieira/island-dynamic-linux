@@ -164,6 +164,13 @@
 .dil-player-chip { border-radius: 999px; padding: 6px; background-color: rgba(255,255,255,0.07); }
 .dil-player-chip:hover { background-color: rgba(255,255,255,0.14); }
 .dil-player-chip.active { background-color: rgba(255,255,255,0.22); }
+.dil-media-others { spacing: 4px; padding-top: 10px; }
+.dil-media-others-title { font-size: 0.85em; font-weight: 600; color: rgba(255,255,255,0.55); padding-bottom: 2px; }
+.dil-media-other { border-radius: 12px; padding: 6px 8px; }
+.dil-media-other:hover { background-color: rgba(255,255,255,0.08); }
+.dil-media-other-row { spacing: 10px; }
+.dil-media-other-title { font-weight: 600; }
+.dil-media-other-app { font-size: 0.85em; color: rgba(255,255,255,0.6); }
 
 /* -------------------------------------------------------------------- apps */
 .dil-apps { spacing: 12px; }

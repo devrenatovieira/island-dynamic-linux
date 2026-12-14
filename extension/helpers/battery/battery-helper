@@ -1,0 +1,82 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Ilha Dinâmica: battery charge limits. The only thing the island does as
+# root, through pkexec and the polkit action installed next to it. It takes
+# two numbers or one charge type, checks them, and writes them to the
+# battery's own charge-control files. Nothing else.
+#   battery-helper apply <start> <end>   stop charging at <end>%, resume below <start>%
+#   battery-helper restore <type>        back to the firmware's own mode (Dell: Fast, Standard…)
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+PS=/sys/class/power_supply
+
+die() {
+    echo "$*" >&2
+    exit 2
+}
+
+percent() {
+    [[ "$1" =~ ^[0-9]{1,3}$ ]] && (( 10#$1 <= 100 )) || die "valor inválido: $1"
+}
+
+# batteries that let the charge be limited
+batteries() {
+    local b
+    for b in "$PS"/BAT*; do
+        [ -e "$b/charge_control_end_threshold" ] && echo "$b"
+    done
+}
+
+# write one value; firmwares reject some steps (Dell: start ≤ end - 5), so a
+# failed write is reported, not fatal, until the end
+put() {
+    [ -e "$1" ] || return 0
+    echo "$2" > "$1" 2>/dev/null
+}
+
+types_of() {
+    [ -e "$1/charge_types" ] && tr -d '[]' < "$1/charge_types" || true
+}
+
+cmd=${1:-}
+case "$cmd" in
+apply)
+    [ $# -eq 3 ] || die "uso: $0 apply <início> <fim>"
+    percent "$2"
+    percent "$3"
+    start=$((10#$2))
+    end=$((10#$3))
+    (( start < end )) || die "o início ($start) precisa ser menor que o fim ($end)"
+    list=$(batteries)
+    [ -n "$list" ] || die "nenhuma bateria com limite de carga"
+    ok=1
+    for b in $list; do
+        # widen first, then narrow: every step stays valid
+        put "$b/charge_control_end_threshold" 100 || true
+        put "$b/charge_control_start_threshold" "$start" || ok=0
+        put "$b/charge_control_end_threshold" "$end" || ok=0
+        # Dell and others only honour the limits in their "Custom" mode
+        if types_of "$b" | grep -qw Custom; then
+            put "$b/charge_types" Custom || ok=0
+        fi
+    done
+    [ $ok = 1 ] || die "o firmware recusou parte dos limites ($start% → $end%)"
+    ;;
+restore)
+    [ $# -eq 2 ] || die "uso: $0 restore <tipo>"
+    [[ "$2" =~ ^[A-Za-z_]{1,32}$ ]] || die "tipo inválido: $2"
+    for b in $(batteries); do
+        if types_of "$b" | grep -qw -- "$2"; then
+            put "$b/charge_types" "$2" || die "o firmware recusou o modo $2"
+        else
+            # no charge modes (ThinkPad…): just let it charge to the top again
+            put "$b/charge_control_end_threshold" 100 || true
+            put "$b/charge_control_start_threshold" 0 || true
+        fi
+    done
+    ;;
+*)
+    die "uso: $0 apply <início> <fim> | restore <tipo>"
+    ;;
+esac

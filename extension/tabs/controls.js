@@ -98,9 +98,13 @@ export class ControlsTab {
             s.system.nightLight = !s.system.nightLight;
         }});
         this._profile = tile({icon: 'power-profile-balanced-symbolic', title: _('Energia'), onToggle: () => s.power?.cycleProfile()});
+        // stop charging at the limit; on the charger the battery rests
+        this._batteryTile = tile({icon: 'battery-good-symbolic', title: _('Proteger bateria'),
+            onToggle: () => s.power?.setProtection(!s.power.protecting)});
         this._grid = gl;
         this._layoutTiles();
         island.settings.connectObject('changed::controls-audio-tiles', () => this._layoutTiles(), this);
+        island.settings.connectObject('changed::controls-battery-tile', () => this._layoutTiles(), this);
         this._main.add_child(grid);
 
         // sliders
@@ -240,16 +244,31 @@ export class ControlsTab {
         this._island.relayout();
     }
 
+    _syncBatteryTile(power) {
+        const {start, end} = power.limits;
+        const mode = power.batteryMode;
+        const text = {
+            off: power.helperInstalled ? _('Desligado') : _('Toque para ativar (pede senha uma vez)'),
+            rest: _('Em repouso · na tomada'),
+            charging: fmt(_('Carregando até {end}%'), {end}),
+            battery: fmt(_('Volta a carregar abaixo de {start}%'), {start}),
+        }[mode];
+        this._batteryTile.set(mode !== 'off', text, mode === 'rest' ? 'battery-full-charged-symbolic' : 'battery-good-symbolic');
+    }
+
     /** Two per row; the output and microphone tiles can be switched off without leaving a hole. */
     _layoutTiles() {
         const audio = this._island.settings.get_boolean('controls-audio-tiles');
-        const all = [this._wifi, this._bt, this._out, this._mic, this._dnd, this._dark, this._night, this._profile];
+        // only on laptops whose firmware can limit the charge
+        const battery = Boolean(this._s.power?.protectionSupported) && this._island.settings.get_boolean('controls-battery-tile');
+        const all = [this._wifi, this._bt, this._out, this._mic, this._dnd, this._dark, this._night, this._profile, this._batteryTile];
         for (const t of all) {
             if (t.actor.get_parent())
                 t.actor.get_parent().remove_child(t.actor);
         }
         this._out.actor.visible = this._mic.actor.visible = audio;
-        all.filter(t => audio || (t !== this._out && t !== this._mic))
+        this._batteryTile.actor.visible = battery;
+        all.filter(t => (audio || (t !== this._out && t !== this._mic)) && (battery || t !== this._batteryTile))
             .forEach((t, i) => this._grid.attach(t.actor, i % 2, Math.floor(i / 2), 1, 1));
     }
 
@@ -278,6 +297,8 @@ export class ControlsTab {
         this._night.actor.visible = s.system.hasNightLight;
         const prof = s.power?.profile;
         this._profile.set(prof === 'performance', prof ? PROFILE_LABEL[prof] : _('Indisponível'), prof ? PROFILE_ICON[prof] : null);
+        if (s.power?.protectionSupported)
+            this._syncBatteryTile(s.power);
 
         if (s.audio) {
             setSliderValue(this._vol, s.audio.volume);

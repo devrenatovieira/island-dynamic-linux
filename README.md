@@ -24,6 +24,7 @@ Uma **Dynamic Island de verdade para o GNOME** (Shell 46, 50 e 51, Wayland e X11
 | **Responder ao Claude** | Pedidos de permissão aparecem na ilha com o comando ou o arquivo: **Permitir**, **Sempre**, **Negar** ou **Terminal**. As perguntas de múltipla escolha do Claude (`AskUserQuestion`) aparecem como lista: clique na opção (ou marque várias e **Enviar**). Responder no terminal também funciona, e o pedido some da ilha. |
 | **Todas as notificações** | Todo banner do sistema aparece na ilha, nunca no banner padrão do GNOME: com foto/ícone, **botões de ação** (Aceitar, Responder…) e o X para fechar. Notificações críticas ficam até você agir. Em tela cheia a ilha some, mas aparece rapidinho para mostrar cada aviso. Volume, brilho, carregador, bateria fraca, fones Bluetooth, rede e timer também. |
 | **Atividades ao vivo** | Gravação de tela (ponto vermelho + tempo, clique para parar), timer/Pomodoro, agentes de IA, música. Duas atividades ao mesmo tempo: a segunda vira uma **bolha satélite**, como no iPhone. |
+| **Proteger a bateria** | Na tomada, o notebook para de carregar no limite (100% por padrão), usa só a energia do carregador e deixa a bateria **em repouso** até você tirar o cabo; volta a carregar abaixo de 95%. A ilha avisa "Bateria em repouso" e tem um botão nos Controles. Funciona em notebooks cujo firmware permite limitar a carga (Dell, ThinkPad, ASUS e outros: `/sys/class/power_supply/BAT*/charge_control_end_threshold`). |
 | **Início** | Relógio grande, data, bateria com tempo restante, CPU/RAM/rede ao vivo e atalhos para o que está acontecendo. Também **arquivos recentes** e uma **nota rápida** que fica salva. |
 | **Área de transferência** | `Super+Alt+V` mostra os **últimos 7 itens copiados** (texto, imagens e arquivos do Nautilus), como o Win+V do Windows. Clicar ou apertar `1`–`7` **cola direto** no app de antes (nos terminais, com Ctrl+Shift+V). Fica só na memória e ignora senhas de gerenciadores (KeePassXC, Bitwarden, 1Password…). |
 | **Privacidade** | Ponto laranja quando um app usa o **microfone**, verde para a **câmera** (Shell 50+) e roxo para **compartilhamento de tela**, com o nome do app. |
@@ -49,6 +50,8 @@ make agent          # (opcional) instala a CLI island-agent em ~/.local/bin
 ```
 
 O `make install` pergunta **o nome que vai aparecer na ilha** (numa janela, ou no terminal se não houver tela) e oferece sair da sessão para ativar. Para não perguntar: `make install NAME="Seu nome"`.
+
+Em notebooks que permitem limitar a carga, ele também pergunta se você quer **proteger a bateria**. Se aceitar, pede a senha de administrador **uma vez** e instala um ajudante pequeno (`/usr/local/libexec/island-dynamic-linux/battery-helper`, só muda os limites de carga) com uma regra do polkit; depois a ilha liga, desliga e muda os limites sem pedir senha. Para não perguntar: `make install BATTERY=yes` ou `BATTERY=no`. O `make uninstall` devolve o modo de carga original e remove o ajudante.
 
 No **Wayland** o GNOME só descobre extensões novas ao iniciar a sessão: **saia e entre de novo** uma vez, depois:
 

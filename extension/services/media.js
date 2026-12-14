@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A full MPRIS client. The shell's own MprisPlayer lacks position, seeking,
-// shuffle and repeat, which a real now-playing card needs.
+// shuffle and repeat, which a real now-playing card needs. Sound from apps
+// without MPRIS comes from the SoundWatcher; with several things playing at
+// once the pill shows one at a time, like the agents.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -10,9 +12,12 @@ import St from 'gi://St';
 
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
-import {dominantColor, resolveCover, resolveFavicon} from '../lib/utils.js';
+import {pickAgent, ROTATE_SEC} from '../lib/agentrotation.js';
+import {coveredByPlayer, streamLabel} from '../lib/audiostreams.js';
+import {dominantColor, focusProcessWindow, resolveCover, resolveFavicon} from '../lib/utils.js';
 import {siteOf} from '../lib/web.js';
 import {Cover, Equalizer} from '../lib/widgets.js';
+import {SoundWatcher} from './soundwatch.js';
 
 const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
 const INTRO_MS = 3000; // how long a new song's name shows before its cover
@@ -21,6 +26,7 @@ const PRIORITY = 40;
 // not a question waiting for you (70) or a recording (100)
 const INTRO_PRIORITY = 65;
 const NAME_MAX = 18; // the resting pill keeps the start of the song's name
+const DEFAULT_ACCENT = '#30d158';
 
 /** Song name for the resting pill: cover + name + equalizer. */
 function shortName(player) {
@@ -81,6 +87,7 @@ export class Player extends EventEmitter {
         this._position = 0;
         this._positionAt = 0;
         this.lastActive = 0;
+        this.pid = 0; // to tell its sound apart from other apps' (SoundWatcher)
         this._init().catch(e => {
             if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 console.debug(`[ilha] MPRIS ${busName}: ${e.message}`);
@@ -106,6 +113,7 @@ export class Player extends EventEmitter {
             this._positionAt = GLib.get_monotonic_time();
             this.emit('seeked');
         });
+        this._readPid();
         this.ready = true;
         if (this.status === 'Playing')
             this.lastActive = Date.now();
@@ -114,12 +122,27 @@ export class Player extends EventEmitter {
         this.emit('changed');
     }
 
+    async _readPid() {
+        try {
+            const reply = await Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                'org.freedesktop.DBus', 'GetConnectionUnixProcessID', new GLib.Variant('(s)', [this.busName]),
+                null, Gio.DBusCallFlags.NONE, 1000, this._cancellable);
+            [this.pid] = reply.deepUnpack();
+        } catch {
+            // the name went away: nothing to match
+        }
+    }
+
     _meta(key) {
         return unpack(this._player?.Metadata?.[key]);
     }
 
     get identity() {
         return this._mpris?.Identity ?? this.busName.slice(MPRIS_PREFIX.length);
+    }
+
+    get desktopEntry() {
+        return this._mpris?.DesktopEntry ?? '';
     }
 
     get app() {
@@ -384,7 +407,10 @@ export class MediaService extends EventEmitter {
                     names.filter(n => n.startsWith(MPRIS_PREFIX)).forEach(n => this._add(n));
                 } catch {}
             });
+        this._sounds = new SoundWatcher(settings);
+        this._sounds.connect('changed', () => this._sync());
         settings.connectObject('changed::enable-media', () => this._sync(), this);
+        settings.connectObject('changed::media-rotate', () => this._sync(), this);
         settings.connectObject('changed::web-site-icon', () => {
             for (const p of this._players.values()) {
                 p._siteHost = undefined;
@@ -396,6 +422,56 @@ export class MediaService extends EventEmitter {
 
     get players() {
         return [...this._players.values()].filter(p => p.hasContent);
+    }
+
+    /** Apps making sound that no MPRIS player shows (a game, a web page…). */
+    get otherSounds() {
+        const audible = this._sounds?.audible ?? [];
+        if (!audible.length)
+            return [];
+        const players = this.players.map(p => ({
+            busName: p.busName, identity: p.identity, desktopEntry: p.desktopEntry,
+            pid: p.pid, title: p.title, playing: p.status === 'Playing',
+        }));
+        return audible.filter(s => !coveredByPlayer(s, audible, players));
+    }
+
+    /** Everything playing now, in a stable order: players, then other sounds. */
+    get sources() {
+        const playing = this.players.filter(p => p.status === 'Playing');
+        return [
+            ...playing.map(p => ({key: p.busName, player: p})),
+            ...this.otherSounds.map(s => ({key: `stream:${s.index}`, stream: s})),
+        ];
+    }
+
+    /** The app behind a stream, when the shell knows it. */
+    appOfStream(s) {
+        const sys = Shell.AppSystem.get_default();
+        let app = s.pid ? Shell.WindowTracker.get_default().get_app_from_pid(s.pid) : null;
+        if (!app && s.appId)
+            app = sys.lookup_app(`${s.appId}.desktop`);
+        const name = s.binary || s.app;
+        if (!app && name) {
+            const id = Shell.AppSystem.search(name)?.[0]?.[0];
+            app = id ? sys.lookup_app(id) : null;
+        }
+        return app;
+    }
+
+    /** Icon for a stream: its app's, else the one the stream names, else a note. */
+    streamIcon(s) {
+        const app = this.appOfStream(s);
+        if (app)
+            return app.get_icon();
+        return new Gio.ThemedIcon({names: [s.iconName, 'audio-x-generic-symbolic'].filter(Boolean)});
+    }
+
+    /** Bring up the window that makes this sound. */
+    focusStream(s) {
+        if (s.pid && focusProcessWindow(s.pid))
+            return;
+        this.appOfStream(s)?.activate();
     }
 
     _add(name) {
@@ -437,22 +513,105 @@ export class MediaService extends EventEmitter {
         return players.sort((a, b) => b.lastActive - a.lastActive)[0] ?? null;
     }
 
-    _sync() {
+    _sync({advance = false} = {}) {
         const prev = this.active;
         this.active = this._choose();
         const p = this.active;
         const enabled = this._settings.get_boolean('enable-media');
+        const sources = enabled ? this.sources : [];
+        // several things playing: one at a time on the pill, full name, like the agents
+        const rotate = sources.length > 1 && this._settings.get_boolean('media-rotate');
+        let lead = null;
+        if (rotate)
+            lead = sources[pickAgent(sources, this._shownKey, advance)];
+        else if (p?.status !== 'Playing')
+            lead = sources.find(s => s.stream) ?? null; // an app without MPRIS beats a paused player
+        if (lead && lead.key !== this._shownKey)
+            this._shownSince = Date.now();
+        this._shownKey = lead?.key ?? null;
+        this._syncRotation(enabled && rotate);
         // A paused player keeps its live activity for a short while, like iOS.
         const recentlyActive = p && (p.status === 'Playing' || Date.now() - p.lastActive < 30_000);
-        if (enabled && p && recentlyActive) {
-            this._showActivity(p, prev !== p);
+        if (lead) {
+            this._pillPlayer = lead.player ?? null;
+            this._showSource(lead);
+        } else if (enabled && p && recentlyActive) {
+            this._pillPlayer = p;
+            this._showActivity(p, prev !== p || this._specKind !== 'player');
             this._schedulePausedExpiry();
         } else {
+            this._pillPlayer = null;
+            this._specKind = null;
             this._island.removeActivity('media');
         }
         for (const eq of this._eqWidgets)
-            eq.setPlaying(p?.status === 'Playing');
+            eq.setPlaying(Boolean(lead) || p?.status === 'Playing');
         this.emit('changed');
+    }
+
+    /** The rotation timer runs only while two or more sounds share the pill. */
+    _syncRotation(on) {
+        if (on && !this._rotateId) {
+            // each one stays at least ROTATE_SEC, and long enough for its
+            // scrolling name to go by once
+            this._rotateId = GLib.timeout_add(GLib.PRIORITY_LOW, 1000, () => {
+                const dwell = Math.max(ROTATE_SEC * 1000, this._island.liveTextLapMs + 600);
+                if (Date.now() - this._shownSince >= dwell)
+                    this._sync({advance: true});
+                return GLib.SOURCE_CONTINUE;
+            });
+        } else if (!on && this._rotateId) {
+            GLib.source_remove(this._rotateId);
+            this._rotateId = 0;
+        }
+    }
+
+    /** One of several sounds, or an app without MPRIS: icon + full name. */
+    _showSource(src) {
+        const player = src.player;
+        const text = player
+            ? (player.artist ? `${player.title} · ${player.artist}` : player.title || player.identity)
+            : streamLabel(src.stream);
+        const accent = player?.accent ?? DEFAULT_ACCENT;
+        const sig = `${src.key}|${text}|${player?.coverPath ?? player?.siteIcon ?? ''}|${accent}`;
+        if (this._specKind === 'source' && sig === this._sourceSig && this._island.hasActivity('media'))
+            return;
+        this._sourceSig = sig;
+        this._specKind = 'source';
+        if (this._introId)
+            GLib.source_remove(this._introId);
+        this._introId = 0;
+        this._spec = {
+            center: text,
+            marquee: true, // the whole name scrolls by, then the next sound
+            priority: PRIORITY,
+            glow: true,
+            accent,
+            tab: 'media',
+            hoverTab: 'media',
+            left: () => {
+                if (!player) {
+                    return new St.Icon({
+                        gicon: this.streamIcon(src.stream),
+                        icon_size: 18,
+                        style_class: 'dil-media-intro-icon',
+                        y_align: Clutter.ActorAlign.CENTER,
+                    });
+                }
+                const cover = new Cover({size: 22, radius: 6});
+                cover.setPath(player.coverPath ?? player.siteIcon, player.app?.get_icon() ? null : 'audio-x-generic-symbolic');
+                this._covers.add(cover);
+                cover.connect('destroy', () => this._covers.delete(cover));
+                return cover;
+            },
+            right: () => {
+                const eq = new Equalizer({color: accent, playing: true});
+                this._eqWidgets.add(eq);
+                eq.connect('destroy', () => this._eqWidgets.delete(eq));
+                return eq;
+            },
+        };
+        this._island.setActivity('media', this._spec);
     }
 
     _schedulePausedExpiry() {
@@ -470,12 +629,13 @@ export class MediaService extends EventEmitter {
 
     _showActivity(p, fresh) {
         if (!fresh && this._island.hasActivity('media') && this._spec) {
-            this._spec.accent = p.accent ?? '#30d158';
+            this._spec.accent = p.accent ?? DEFAULT_ACCENT;
             this._island.setGlowColor(this._island._topActivity() === this._spec ? this._spec.accent : null);
             this._island.relayout();
             return;
         }
-        const color = () => this.active?.accent ?? '#30d158';
+        const color = () => this._pillPlayer?.accent ?? DEFAULT_ACCENT;
+        this._specKind = 'player';
         this._spec = {
             center: shortName(p) || undefined,
             priority: PRIORITY,
@@ -486,7 +646,7 @@ export class MediaService extends EventEmitter {
             left: () => {
                 if (this._spec?.intro) {
                     // the name comes first; the cover takes over when the intro ends
-                    const appIcon = this._sourceIcon(this.active);
+                    const appIcon = this._sourceIcon(this._pillPlayer);
                     const icon = new St.Icon({
                         ...(appIcon ? {gicon: appIcon} : {icon_name: 'audio-x-generic-symbolic'}),
                         icon_size: 18,
@@ -496,13 +656,14 @@ export class MediaService extends EventEmitter {
                     return icon;
                 }
                 const cover = new Cover({size: 22, radius: 6});
-                cover.setPath(this.active?.coverPath ?? this.active?.siteIcon, this.active?.app?.get_icon() ? null : 'audio-x-generic-symbolic');
+                const pp = this._pillPlayer;
+                cover.setPath(pp?.coverPath ?? pp?.siteIcon, pp?.app?.get_icon() ? null : 'audio-x-generic-symbolic');
                 this._covers.add(cover);
                 cover.connect('destroy', () => this._covers.delete(cover));
                 return cover;
             },
             right: () => {
-                const eq = new Equalizer({color: color(), playing: this.active?.status === 'Playing'});
+                const eq = new Equalizer({color: color(), playing: this._pillPlayer?.status === 'Playing'});
                 this._eqWidgets.add(eq);
                 eq.connect('destroy', () => this._eqWidgets.delete(eq));
                 return eq;
@@ -521,7 +682,7 @@ export class MediaService extends EventEmitter {
 
     /** Song changed: the pill shows its name for a moment, then the cover. */
     _announce(p) {
-        if (!this._spec || p !== this.active || !p.title || !this._island.hasActivity('media'))
+        if (!this._spec || this._specKind !== 'player' || p !== this._pillPlayer || !p.title || !this._island.hasActivity('media'))
             return;
         if (this._introId)
             GLib.source_remove(this._introId);
@@ -533,10 +694,10 @@ export class MediaService extends EventEmitter {
         this._island.setActivity('media', this._spec);
         this._introId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, INTRO_MS, () => {
             this._introId = 0;
-            if (this._spec) {
+            if (this._spec && this._specKind === 'player') {
                 this._spec.intro = false;
                 this._spec.priority = PRIORITY;
-                this._spec.center = shortName(this.active) || undefined;
+                this._spec.center = shortName(this._pillPlayer) || undefined;
                 this._spec._dirty = true;
                 this._spec._bubbleDirty = true; // back in the bubble: show the cover there
                 if (this._island.hasActivity('media'))
@@ -547,13 +708,17 @@ export class MediaService extends EventEmitter {
     }
 
     _refreshCovers() {
-        const p = this.active;
+        if (this._specKind === 'source') {
+            this._sync(); // the rotating pill rebuilds when its cover arrives
+            return;
+        }
+        const p = this._pillPlayer;
         for (const c of this._covers)
             c.setPath(p?.coverPath ?? p?.siteIcon ?? null);
         for (const eq of this._eqWidgets)
-            eq.setColor(p?.accent ?? '#30d158');
+            eq.setColor(p?.accent ?? DEFAULT_ACCENT);
         if (this._spec) {
-            this._spec.accent = p?.accent ?? '#30d158';
+            this._spec.accent = p?.accent ?? DEFAULT_ACCENT;
             if (this._island._topActivity() === this._spec)
                 this._island.setGlowColor(this._spec.accent);
         }
@@ -587,6 +752,8 @@ export class MediaService extends EventEmitter {
         if (this._introId)
             GLib.source_remove(this._introId);
         this._introId = 0;
+        this._syncRotation(false);
+        this._sounds.destroy();
         Gio.DBus.session.signal_unsubscribe(this._nameSub);
         this._settings.disconnectObject(this);
         for (const p of this._players.values())

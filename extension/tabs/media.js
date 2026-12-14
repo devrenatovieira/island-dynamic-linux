@@ -4,6 +4,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {streamApp, streamTitle} from '../lib/audiostreams.js';
 import {_} from '../lib/i18n.js';
 import {formatClock, label, makeIcon} from '../lib/utils.js';
 import {Cover, Equalizer, iconButton, setButtonIcon} from '../lib/widgets.js';
@@ -96,6 +97,10 @@ export class MediaTab {
         this._players = new St.BoxLayout({style_class: 'dil-media-players', x_align: Clutter.ActorAlign.CENTER});
         this._body.add_child(this._players);
 
+        // apps making sound without an MPRIS player: a game, a call, a web page
+        this._others = new St.BoxLayout({vertical: true, style_class: 'dil-media-others'});
+        this.actor.add_child(this._others);
+
         this._media.connectObject('changed', () => this._sync(), this);
         this._audio?.connectObject('changed', () => this._syncVolume(), this);
     }
@@ -105,8 +110,10 @@ export class MediaTab {
             return;
         const p = this._media.active;
         const has = Boolean(p);
-        const relayout = this._empty.visible === has;
-        this._empty.visible = !has;
+        const others = this._syncOthers();
+        const relayout = this._empty.visible === (has || others) || others !== this._hadOthers;
+        this._hadOthers = others;
+        this._empty.visible = !has && !others;
         this._body.visible = has;
         if (has) {
             const accent = p.accent ?? '#30d158';
@@ -185,6 +192,39 @@ export class MediaTab {
             b.connect('clicked', () => this._media.pin(pl));
             this._players.add_child(b);
         }
+    }
+
+    /** Rows for the other sounds; true when there is any. */
+    _syncOthers() {
+        const sounds = this._media.otherSounds;
+        const key = sounds.map(s => `${s.index}:${s.app}:${s.title}`).join('|');
+        if (key === this._othersKey)
+            return sounds.length > 0;
+        this._othersKey = key;
+        this._others.destroy_all_children();
+        this._others.visible = sounds.length > 0;
+        if (!sounds.length)
+            return false;
+        this._others.add_child(label(_('Também tocando'), 'dil-media-others-title'));
+        for (const s of sounds) {
+            const row = new St.BoxLayout({style_class: 'dil-media-other-row'});
+            row.add_child(new St.Icon({gicon: this._media.streamIcon(s), icon_size: 22}));
+            const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const title = streamTitle(s);
+            text.add_child(label(title || streamApp(s), 'dil-media-other-title'));
+            if (title)
+                text.add_child(label(streamApp(s), 'dil-media-other-app'));
+            row.add_child(text);
+            row.add_child(new Equalizer({width: 16, height: 12, playing: true}));
+            const b = new St.Button({child: row, style_class: 'dil-media-other', x_expand: true,
+                accessible_name: title ? `${title}, ${streamApp(s)}` : streamApp(s)});
+            b.connect('clicked', () => {
+                this._island.collapse();
+                this._media.focusStream(s);
+            });
+            this._others.add_child(b);
+        }
+        return true;
     }
 
     _syncVolume() {

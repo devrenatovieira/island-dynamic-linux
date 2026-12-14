@@ -30,6 +30,26 @@ function roundedRect(cr, x, y, w, h, r) {
 const IDLE_MS = 60_000;
 const rest = {away: false, areas: new Set(), idleId: 0, activeId: 0};
 
+// Every animated frame makes the whole compositor redraw, so ornaments that
+// run for hours (equalizer, agent sparkle) cost real CPU/GPU. 'light' caps
+// them at a low frame rate, 'off' draws one still frame, 'smooth' is the
+// widget's own rate. Set by the island from the live-animations setting.
+const ORNAMENT_FPS = {light: 10, smooth: Infinity, off: 0};
+let ornamentMode = 'light';
+
+/** 'light' | 'smooth' | 'off': how animated ornaments run. */
+export function setOrnamentMode(mode) {
+    const next = mode in ORNAMENT_FPS ? mode : 'light';
+    if (next === ornamentMode)
+        return;
+    ornamentMode = next;
+    for (const area of rest.areas) {
+        area._stopTimeline?.(); // restart at the new rate
+        area._syncTimeline?.();
+        area.queue_repaint?.();
+    }
+}
+
 function restMonitor() {
     return global.backend.get_core_idle_monitor();
 }
@@ -104,7 +124,7 @@ class AnimatedArea extends St.DrawingArea {
     }
 
     _syncTimeline() {
-        if (this.mapped && !rest.away && this._wantsFrames())
+        if (this.mapped && !rest.away && ornamentMode !== 'off' && this._wantsFrames())
             this._startTimeline();
         else
             this._stopTimeline();
@@ -120,7 +140,8 @@ class AnimatedArea extends St.DrawingArea {
         if (this._timeline)
             return;
         const start = GLib.get_monotonic_time();
-        this._timeline = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, Math.round(1000 / this._fps()), () => {
+        const fps = Math.min(this._fps(), ORNAMENT_FPS[ornamentMode]);
+        this._timeline = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, Math.round(1000 / fps), () => {
             this._t = (GLib.get_monotonic_time() - start) / 1e6;
             this.queue_repaint();
             return GLib.SOURCE_CONTINUE;

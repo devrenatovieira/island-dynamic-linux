@@ -21,7 +21,7 @@ trap cleanup EXIT
 mkdir -p "$TMP/data" "$TMP/cfg/glib-2.0/settings" "$TMP/run" "$TMP/cache"
 chmod 700 "$TMP/run"
 
-make -s -C "$ROOT" install XDG_DATA_HOME="$TMP/data" NAME=__skip__ >/dev/null
+make -s -C "$ROOT" install XDG_DATA_HOME="$TMP/data" NAME=__skip__ BATTERY=__skip__ >/dev/null
 cp -r "$ROOT/tests/shell/helper@island-dynamic-linux" "$TMP/data/gnome-shell/extensions/"
 printf "[org/gnome/shell]\nenabled-extensions=['helper@island-dynamic-linux', '%s']\ndisable-user-extensions=false\n" "$UUID" \
     > "$TMP/cfg/glib-2.0/settings/keyfile"

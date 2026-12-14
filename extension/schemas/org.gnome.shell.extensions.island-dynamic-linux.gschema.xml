@@ -252,11 +252,25 @@
     </key>
 
     <!-- Atividades -->
+    <key name="live-animations" type="s">
+      <choices><choice value="light"/><choice value="smooth"/><choice value="off"/></choices>
+      <default>'light'</default>
+      <summary>Equalizador e brilho da IA: leve (poucos quadros, economiza CPU), suave ou parados</summary>
+    </key>
     <key name="enable-media" type="b"><default>true</default><summary>Música/MPRIS</summary></key>
     <key name="track-change-toast" type="b"><default>false</default><summary>Avisar quando a faixa muda</summary></key>
+    <key name="media-any-audio" type="b"><default>true</default><summary>Mostrar o som de qualquer app, não só de players MPRIS</summary></key>
+    <key name="media-rotate" type="b"><default>true</default><summary>Várias coisas tocando: a pílula mostra uma de cada vez</summary></key>
     <key name="enable-osd" type="b"><default>true</default><summary>Substituir OSD de volume/brilho</summary></key>
     <key name="enable-notifications" type="b"><default>true</default><summary>Mostrar notificações na ilha</summary></key>
     <key name="replace-notification-banners" type="b"><default>true</default><summary>Substituir os banners do GNOME</summary></key>
+    <key name="controls-battery-tile" type="b"><default>true</default><summary>Botão "Proteger bateria" nos Controles</summary></key>
+    <key name="battery-protect" type="b"><default>false</default><summary>Proteger a bateria: parar de carregar no limite e usar a energia da tomada</summary></key>
+    <key name="battery-charge-end" type="i"><range min="50" max="100"/><default>100</default><summary>Para de carregar em (%)</summary></key>
+    <key name="battery-charge-start" type="i"><range min="40" max="99"/><default>95</default><summary>Volta a carregar abaixo de (%)</summary></key>
+    <key name="battery-prev-type" type="s"><default>''</default><summary>Modo de carga do firmware antes da proteção (para desfazer)</summary></key>
+    <key name="battery-asked" type="b"><default>false</default><summary>A instalação já perguntou sobre a proteção da bateria</summary></key>
+    <key name="battery-rest-toast" type="b"><default>true</default><summary>Avisar quando a bateria entra em repouso</summary></key>
     <key name="enable-battery" type="b"><default>true</default><summary>Avisos de bateria</summary></key>
     <key name="enable-bluetooth" type="b"><default>true</default><summary>Avisos de Bluetooth</summary></key>
     <key name="enable-network" type="b"><default>true</default><summary>Avisos de rede</summary></key>
@@ -316,6 +330,7 @@
     <key name="ai-usage-alerts" type="b"><default>true</default><summary>Avisar ao passar de 80% e 95% de um limite do plano</summary></key>
     <key name="ai-cost" type="b"><default>true</default><summary>Custo estimado do dia (preço de API) na aba IA</summary></key>
     <key name="ai-rotate-agents" type="b"><default>true</default><summary>Vários agentes: a pílula mostra um de cada vez</summary></key>
+    <key name="ai-idle-icon" type="b"><default>true</default><summary>Nenhum agente trabalhando: deixar só o ícone da IA</summary></key>
 
     <!-- Abas -->
     <key name="tabs" type="as">

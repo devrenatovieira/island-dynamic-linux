@@ -49,7 +49,7 @@ export default class DynamicIslandExtension extends Extension {
         make('media', () => new MediaService(this._island, this._settings));
         make('osd', () => new OsdService(this._island, this._settings));
         make('notifications', () => new NotificationsService(this._island, this._settings));
-        make('power', () => new PowerService(this._island, this._settings));
+        make('power', () => new PowerService(this._island, this._settings, this.path));
         make('bluetooth', () => new BluetoothService(this._island, this._settings));
         make('network', () => new NetworkService(this._island, this._settings));
         make('timer', () => new TimerService(this._island, this._settings));

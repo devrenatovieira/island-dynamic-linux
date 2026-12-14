@@ -8,6 +8,8 @@ APPS_DIR  := $(DATA_HOME)/applications
 DESKTOP   := island-dynamic-linux.desktop
 # make install NAME="Fulano" saves the island name without asking
 NAME      ?=
+# make install BATTERY=yes|no answers the battery-protection question
+BATTERY   ?=
 # translations: msgids are Portuguese, po/ holds the other languages
 DOMAIN    := island-dynamic-linux
 PO_DIR    := po
@@ -72,6 +74,7 @@ install: schemas
 	@echo "Instalado em $(DEST)"
 	@echo "App \"Personalizar Ilha\" adicionado ao menu de aplicativos"
 	@echo "Wayland: saia e entre na sessão uma vez; depois: make enable"
+	@bash tools/ask-battery.sh $(SRC)/schemas $(DEST)/helpers/battery "$(BATTERY)"
 	@bash tools/ask-name.sh $(SRC)/schemas "$(NAME)"
 
 agent:
@@ -81,6 +84,11 @@ agent:
 
 uninstall:
 	-gnome-extensions disable $(UUID)
+	@if [ -x /usr/local/libexec/island-dynamic-linux/battery-helper ]; then \
+		pkexec /usr/local/libexec/island-dynamic-linux/battery-helper restore \
+			"$$(gsettings --schemadir $(DEST)/schemas get org.gnome.shell.extensions.island-dynamic-linux battery-prev-type 2>/dev/null | tr -d "'" | grep . || echo Standard)" || true; \
+		pkexec /bin/bash $(SRC)/helpers/battery/setup.sh uninstall || true; \
+	fi
 	rm -rf $(DEST)
 	rm -f $(APPS_DIR)/$(DESKTOP)
 

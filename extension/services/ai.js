@@ -59,6 +59,12 @@ const AGENT_DIR = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'island-dyn
 const CLAUDE_LIMITS = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'island-dynamic-linux', 'claude-limits.json']);
 const LIMITS_MIN_GAP_SEC = 30;
 const STALE_MS = 2 * 3600 * 1000;
+// an agent that just finished says so on the pill for a moment ("Claude concluiu"),
+// then the pill shrinks back and the music (or whatever was there) returns
+const DONE_MS = 6000;
+// with nobody working, open sessions leave just the AI icon, below everything else
+const IDLE_PRIORITY = 5;
+const DONE_PRIORITY = 45;
 
 function basename(p) {
     return (p ?? '').replace(/\/+$/, '').split('/').pop() || '';
@@ -94,11 +100,14 @@ export class AiService extends EventEmitter {
         this._monitors = [];
         this._procCache = [];
         this._procAt = 0;
+        this._procBusy = false;
         this._signature = '';
         this._first = true;
         this._alertState = null; // plan-limit thresholds already announced
         this._shownKey = null; // agent on the pill while several work
         this._rotateId = 0;
+        this._done = null; // {tool, at}: the agent that finished last, for DONE_MS
+        this._doneId = 0;
 
         GLib.mkdir_with_parents(AGENT_DIR, 0o700);
         this._watch(CLAUDE_SESSIONS);
@@ -118,6 +127,7 @@ export class AiService extends EventEmitter {
             'changed::ai-usage-interval', () => this._scheduleUsage(5),
             'changed::ai-usage-countdown', () => this._syncActivity(this._lastEnabled),
             'changed::ai-rotate-agents', () => this._syncActivity(this._lastEnabled),
+            'changed::ai-idle-icon', () => this._syncActivity(this._lastEnabled),
             this);
     }
 
@@ -279,73 +289,106 @@ export class AiService extends EventEmitter {
         return out;
     }
 
-    /** Cheap /proc scan, at most every 6 s. */
+    /**
+     * Agent CLIs found by a process scan, at most every 6 s. Every read is
+     * asynchronous (GLib's I/O threads do the work): walking /proc with
+     * blocking reads stalled the compositor 20-30 ms each time, and so does
+     * spawning any child process from the shell.
+     */
     _processSessions() {
         if (!this._settings.get_boolean('ai-process-scan'))
             return [];
-        const now = Date.now();
-        if (now - this._procAt < 6000)
-            return this._procCache.map(s => ({...s, state: s.tool === 'codex' ? this._codexState() : s.state}));
-        this._procAt = now;
-        const found = [];
-        let dir;
-        try {
-            dir = Gio.File.new_for_path('/proc').enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
-        } catch {
-            return [];
+        if (Date.now() - this._procAt >= 6000 && !this._procBusy) {
+            this._procBusy = true;
+            this._procAt = Date.now();
+            this._scanProcesses()
+                .catch(e => console.debug(`[ilha] IA /proc: ${e.message}`))
+                .finally(() => {
+                    this._procBusy = false;
+                });
         }
-        const uid = String(new Gio.Credentials().get_unix_user());
-        let info;
-        while ((info = dir.next_file(null))) {
-            const pid = Number(info.get_name());
-            if (!pid)
-                continue;
-            const comm = readTextSync(`/proc/${pid}/comm`).trim();
-            let tool = null;
-            let isRunner = false;
-            if (comm === 'ollama') {
-                const cmd = readTextSync(`/proc/${pid}/cmdline`).split('\0');
-                tool = 'ollama';
-                isRunner = cmd.includes('runner');
-                if (!isRunner && cmd[1] !== 'serve')
-                    continue;
-            } else if (comm === 'node' || comm === 'bun' || comm === 'python3' || PROCESS_MATCH.some(([re]) => re.test(comm))) {
-                const status = readTextSync(`/proc/${pid}/status`);
-                if (!status.includes(`Uid:\t${uid}`))
-                    continue;
-                const argv = readTextSync(`/proc/${pid}/cmdline`).split('\0').filter(Boolean);
-                const exe = comm === 'node' || comm === 'bun' || comm === 'python3' ? argv[1] ?? '' : argv[0] ?? comm;
-                tool = PROCESS_MATCH.find(([re]) => re.test(exe) || re.test(comm))?.[1] ?? null;
+        return this._procCache.map(s => ({...s, state: s.tool === 'codex' ? this._codexState() : s.state}));
+    }
+
+    async _scanProcesses() {
+        const cancellable = this._cancellable;
+        const read = path => readText(path, cancellable).catch(() => '');
+        const pids = [];
+        const en = await Gio.File.new_for_path('/proc').enumerate_children_async('standard::name',
+            Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_LOW, cancellable);
+        for (;;) {
+            // eslint-disable-next-line no-await-in-loop
+            const infos = await en.next_files_async(128, GLib.PRIORITY_LOW, cancellable);
+            if (!infos.length)
+                break;
+            for (const info of infos) {
+                const pid = Number(info.get_name());
+                if (pid)
+                    pids.push(pid);
             }
-            if (!tool)
-                continue;
-            let cwd = '';
-            try {
-                cwd = GLib.file_read_link(`/proc/${pid}/cwd`);
-            } catch {}
-            found.push({pid, tool, cwd, isRunner});
         }
-        dir.close(null);
+        en.close_async(GLib.PRIORITY_LOW, null, null);
+        const uid = `Uid:\t${new Gio.Credentials().get_unix_user()}`;
+        const found = [];
+        const CHUNK = 64; // a few reads in flight at a time, not hundreds
+        for (let i = 0; i < pids.length; i += CHUNK) {
+            // eslint-disable-next-line no-await-in-loop
+            const batch = await Promise.all(pids.slice(i, i + CHUNK).map(async pid => {
+                const comm = (await read(`/proc/${pid}/comm`)).trim();
+                let tool = null;
+                let isRunner = false;
+                if (comm === 'ollama') {
+                    const cmd = (await read(`/proc/${pid}/cmdline`)).split('\0');
+                    tool = 'ollama';
+                    isRunner = cmd.includes('runner');
+                    if (!isRunner && cmd[1] !== 'serve')
+                        return null;
+                } else if (comm === 'node' || comm === 'bun' || comm === 'python3' || PROCESS_MATCH.some(([re]) => re.test(comm))) {
+                    if (!(await read(`/proc/${pid}/status`)).includes(uid))
+                        return null;
+                    const argv = (await read(`/proc/${pid}/cmdline`)).split('\0').filter(Boolean);
+                    const exe = comm === 'node' || comm === 'bun' || comm === 'python3' ? argv[1] ?? '' : argv[0] ?? comm;
+                    tool = PROCESS_MATCH.find(([re]) => re.test(exe) || re.test(comm))?.[1] ?? null;
+                }
+                if (!tool)
+                    return null;
+                let cwd = '';
+                try {
+                    cwd = GLib.file_read_link(`/proc/${pid}/cwd`);
+                } catch {}
+                const stat = await read(`/proc/${pid}/stat`);
+                const ppid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) || 0;
+                return {pid, ppid, tool, cwd, isRunner};
+            }));
+            found.push(...batch.filter(Boolean));
+        }
+        if (cancellable.is_cancelled())
+            return;
 
         // drop children of the same tool (wrappers spawn workers)
-        const pids = new Set(found.map(f => f.pid));
-        const roots = found.filter(f => {
-            const stat = readTextSync(`/proc/${f.pid}/stat`);
-            const ppid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
-            return !pids.has(ppid);
+        const foundPids = new Set(found.map(f => f.pid));
+        const roots = found.filter(f => !foundPids.has(f.ppid));
+        const now = Date.now();
+        const before = new Map(this._procCache.map(c => [c.key, c]));
+        const next = roots.map(f => {
+            const key = `proc:${f.tool}:${f.pid}`;
+            return {
+                key,
+                tool: f.tool,
+                title: f.tool === 'ollama' ? (f.isRunner ? _('Modelo carregado') : _('Servidor local')) : basename(f.cwd) || TOOLS[f.tool].name,
+                project: basename(f.cwd),
+                cwd: f.cwd,
+                state: f.tool === 'ollama' ? (f.isRunner ? 'busy' : 'idle') : 'idle',
+                since: before.get(key)?.since ?? now,
+                pid: f.pid,
+                passive: f.tool === 'ollama',
+            };
         });
-        this._procCache = roots.map(f => ({
-            key: `proc:${f.tool}:${f.pid}`,
-            tool: f.tool,
-            title: f.tool === 'ollama' ? (f.isRunner ? _('Modelo carregado') : _('Servidor local')) : basename(f.cwd) || TOOLS[f.tool].name,
-            project: basename(f.cwd),
-            cwd: f.cwd,
-            state: f.tool === 'ollama' ? (f.isRunner ? 'busy' : 'idle') : 'idle',
-            since: now,
-            pid: f.pid,
-            passive: f.tool === 'ollama',
-        }));
-        return this._procCache.map(s => ({...s, state: s.tool === 'codex' ? this._codexState() : s.state}));
+        const sig = c => c.map(x => `${x.key}|${x.title}|${x.state}`).join(',');
+        const changed = sig(next) !== sig(this._procCache);
+        this._procCache = next;
+        if (changed)
+            this._refresh(); // show what the scan found now, not at the next poll
     }
 
     /** Codex is working while today's newest rollout file keeps growing. */
@@ -380,16 +423,32 @@ export class AiService extends EventEmitter {
             next.set(s.key, {state: s.state, since: prev?.state === s.state ? prev.since : Date.now()});
             if (!enabled || this._first || !prev || prev.state === s.state)
                 continue;
-            if (s.state === 'waiting')
+            if (s.state === 'waiting') {
                 this._toastWaiting(s);
-            else if (prev.state === 'busy' && s.state === 'idle' && Date.now() - prev.since > 4000 && !s.passive)
-                this._toastDone(s, Date.now() - prev.since).catch(e => console.warn(`[ilha] IA: ${e.message}`));
+            } else if (prev.state === 'busy' && s.state === 'idle' && !s.passive) {
+                this._markDone(s);
+                if (Date.now() - prev.since > 4000)
+                    this._toastDone(s, Date.now() - prev.since).catch(e => console.warn(`[ilha] IA: ${e.message}`));
+            }
         }
         this._prev = next;
         this._first = false;
 
         this._syncActivity(enabled);
         this.emit('changed');
+    }
+
+    /** "Claude concluiu" on the pill for DONE_MS, then the pill shrinks. */
+    _markDone(s) {
+        this._done = {tool: s.tool, at: Date.now()};
+        if (this._doneId)
+            GLib.source_remove(this._doneId);
+        this._doneId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DONE_MS, () => {
+            this._doneId = 0;
+            this._done = null;
+            this._syncActivity(this._lastEnabled);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _isFocused(session) {
@@ -501,20 +560,34 @@ export class AiService extends EventEmitter {
         const leadTool = lead?.tool;
         const five = leadTool ? this.fiveHourPercent(leadTool) : null;
         const resetsAt = leadTool ? this.fiveHourReset(leadTool) : null;
-        const sig = `${enabled}|${rotate ? lead.key : ''}|${order.map(s => s.key + s.state + s.title).join(',')}|${five}|${resetsAt}|${this._island.settings.get_boolean('ai-usage-countdown')}`;
+        // nobody working or waiting: "Claude concluiu" for a moment, then just the icon
+        const idle = this.sessions.filter(s => s.state === 'idle' && !s.passive);
+        const done = !total && this._done ? this._done : null;
+        const idleIcon = !total && !done && idle.length > 0 && this._settings.get_boolean('ai-idle-icon');
+        const sig = `${enabled}|${rotate ? lead.key : ''}|${order.map(s => s.key + s.state + s.title).join(',')}|${five}|${resetsAt}|${this._island.settings.get_boolean('ai-usage-countdown')}|${done?.tool ?? ''}${done?.at ?? ''}|${idleIcon ? idle[0].tool : ''}`;
         if (sig === this._signature)
             return;
         this._signature = sig;
+        if (enabled && done) {
+            this._showDone(done);
+            return;
+        }
+        if (enabled && idleIcon) {
+            this._showIdleIcon(idle[0]);
+            return;
+        }
         if (!enabled || !total) {
             this._island.removeActivity('ai');
             return;
         }
         const color = TOOLS[lead.tool].color;
+        // the session's name only while it works; waiting says who and what
+        const waitText = s => fmt(_('{agent} precisa de você'), {agent: TOOLS[s.tool].name});
         let center;
         if (rotate)
-            center = (lead.title ?? '').trim();
+            center = lead.state === 'waiting' ? waitText(lead) : (lead.title ?? '').trim();
         else if (waiting.length)
-            center = waiting.length > 1 ? fmt(ngettext('{n} aguardando', '{n} aguardando', waiting.length), {n: waiting.length}) : _('Aguardando você');
+            center = waiting.length > 1 ? fmt(ngettext('{n} aguardando', '{n} aguardando', waiting.length), {n: waiting.length}) : waitText(waiting[0]);
         else
             center = total > 1 ? fmt(ngettext('{n} agente', '{n} agentes', total), {n: total}) : (lead.title ?? '').trim();
         // the shown agent's own state; the summary shows whether anyone waits
@@ -557,6 +630,35 @@ export class AiService extends EventEmitter {
                 return box;
             },
             bubble: () => new Sparkle({size: 16, color, animate: true}),
+        });
+        this._island.refreshIndicators();
+    }
+
+    /** An agent just finished: its name and a check, no session name. */
+    _showDone(done) {
+        const color = TOOLS[done.tool].color;
+        this._island.setActivity('ai', {
+            priority: DONE_PRIORITY,
+            accent: color,
+            tab: 'ai',
+            center: fmt(_('{agent} concluiu'), {agent: TOOLS[done.tool].name}),
+            left: () => new Sparkle({size: 16, color, animate: false}),
+            right: () => new St.Icon({icon_name: 'object-select-symbolic', icon_size: 14,
+                style: 'color: #30d158;', y_align: Clutter.ActorAlign.CENTER}),
+            bubble: () => new Sparkle({size: 16, color, animate: false}),
+        });
+        this._island.refreshIndicators();
+    }
+
+    /** Sessions open but nobody working: only the icon, and anything else goes first. */
+    _showIdleIcon(session) {
+        const color = TOOLS[session.tool].color;
+        this._island.setActivity('ai', {
+            priority: IDLE_PRIORITY,
+            accent: color,
+            tab: 'ai',
+            left: () => new Sparkle({size: 16, color, animate: false}),
+            bubble: () => new Sparkle({size: 16, color, animate: false}),
         });
         this._island.refreshIndicators();
     }
@@ -655,6 +757,9 @@ export class AiService extends EventEmitter {
     }
 
     destroy() {
+        if (this._doneId)
+            GLib.source_remove(this._doneId);
+        this._doneId = 0;
         this._cancellable.cancel();
         this._stopRotation();
         for (const id of [this._pollId, this._usageTimerId, this._soonId, this._limitsId]) {

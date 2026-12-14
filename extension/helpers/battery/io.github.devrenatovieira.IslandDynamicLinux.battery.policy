@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Lets the person at the computer change the battery charge limits from the
+     island without a password; only this one helper, only these two files. -->
+<policyconfig>
+  <vendor>Ilha Dinâmica</vendor>
+  <vendor_url>https://github.com/devrenatovieira/island-dynamic-linux</vendor_url>
+  <action id="io.github.devrenatovieira.IslandDynamicLinux.battery">
+    <description>Change the battery charge limits</description>
+    <description xml:lang="pt_BR">Mudar os limites de carga da bateria</description>
+    <message>The Dynamic Island wants to change the battery charge limits</message>
+    <message xml:lang="pt_BR">A Ilha Dinâmica quer mudar os limites de carga da bateria</message>
+    <icon_name>battery-symbolic</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/island-dynamic-linux/battery-helper</annotate>
+  </action>
+</policyconfig>

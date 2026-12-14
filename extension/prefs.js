@@ -8,6 +8,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {buildBackup, parseBackup} from './lib/backup.js';
+import {HELPER} from './lib/battery.js';
 import {_, fmt, ngettext} from './lib/i18n.js';
 import {CUSTOM_ID, copyCustomImage, normalizeDisplayName, parseManifest} from './lib/profile.js';
 import {DEFAULT_ACTION_ICON, addAction, normalizeActions, removeAction} from './lib/quickactions.js';
@@ -46,6 +47,67 @@ function spinRow(settings, key, title, lower, upper, step, subtitle = '') {
     row.subtitle = subtitle;
     settings.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
     return row;
+}
+
+/**
+ * Battery protection: stop charging at a limit and run on the charger while
+ * the battery rests. Switching it on the first time installs the small root
+ * helper (one password prompt); after that the island changes it freely.
+ */
+function batteryGroup(settings, extensionPath) {
+    const group = new Adw.PreferencesGroup({
+        title: _('Bateria'),
+        description: _('Na tomada, o notebook usa só a energia do carregador e a bateria fica em repouso'),
+    });
+    const supported = ['BAT0', 'BAT1', 'BAT2', 'BATT', 'BATC'].some(n =>
+        GLib.file_test(`/sys/class/power_supply/${n}/charge_control_end_threshold`, GLib.FileTest.EXISTS));
+    if (!supported) {
+        group.add(new Adw.ActionRow({title: _('Este computador não permite limitar a carga da bateria')}));
+        return group;
+    }
+    const row = new Adw.SwitchRow({title: _('Proteger bateria'),
+        subtitle: _('Para de carregar no limite; a primeira vez pede a senha de administrador')});
+    row.active = settings.get_boolean('battery-protect');
+    let busy = false;
+    row.connect('notify::active', () => {
+        if (busy || row.active === settings.get_boolean('battery-protect'))
+            return;
+        if (!row.active || GLib.file_test(HELPER, GLib.FileTest.IS_EXECUTABLE)) {
+            settings.set_boolean('battery-protect', row.active);
+            return;
+        }
+        // first time: install the helper (pkexec asks for the password)
+        busy = true;
+        const dir = GLib.build_filenamev([extensionPath, 'helpers', 'battery']);
+        try {
+            const proc = Gio.Subprocess.new(['pkexec', '/bin/bash', `${dir}/setup.sh`, 'install', dir], Gio.SubprocessFlags.NONE);
+            proc.wait_check_async(null, (p, res) => {
+                let ok = false;
+                try {
+                    ok = p.wait_check_finish(res);
+                } catch {}
+                busy = false;
+                if (ok)
+                    settings.set_boolean('battery-protect', true);
+                else
+                    row.active = false;
+            });
+        } catch {
+            busy = false;
+            row.active = false;
+        }
+    });
+    settings.connect('changed::battery-protect', () => {
+        if (!busy)
+            row.active = settings.get_boolean('battery-protect');
+    });
+    group.add(row);
+    group.add(spinRow(settings, 'battery-charge-end', _('Para de carregar em (%)'), 50, 100, 1, _('100 = carga completa')));
+    group.add(spinRow(settings, 'battery-charge-start', _('Volta a carregar abaixo de (%)'), 40, 99, 1,
+        _('Dell aceita de 50 a 95, sempre 5 abaixo do limite')));
+    group.add(switchRow(settings, 'battery-rest-toast', _('Avisar quando a bateria entra em repouso')));
+    group.add(switchRow(settings, 'controls-battery-tile', _('Botão nos Controles')));
+    return group;
 }
 
 /** Screen picker: '' follows the primary screen, otherwise a connector (DP-1, eDP-1…). */
@@ -396,6 +458,9 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         motion.add(comboRow(settings, 'motion', _('Animação de mola'), [
             ['smooth', _('Suave')], ['normal', _('Natural (recomendado)')], ['snappy', _('Rápida')],
         ], _('Física real: a ilha mantém o impulso quando muda de forma no meio do caminho')));
+        motion.add(comboRow(settings, 'live-animations', _('Equalizador e brilho da IA'), [
+            ['light', _('Leves (recomendado)')], ['smooth', _('Suaves')], ['off', _('Parados')],
+        ], _('Leves redesenham poucas vezes por segundo e quase não gastam CPU; suaves gastam mais')));
         const colorRow = new Adw.ActionRow({title: _('Cor de destaque')});
         const rgba = new Gdk.RGBA();
         rgba.parse(settings.get_string('accent-color'));
@@ -466,6 +531,8 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         live.add(switchRow(settings, 'enable-sentinel', _('Mascote vigia o sistema'), _('Avisa de memória cheia, disco acabando, CPU quente ou travada e serviços com falha')));
         live.add(switchRow(settings, 'enable-media', _('Música'), _('Capa + equalizador enquanto toca (qualquer player MPRIS)')));
         live.add(switchRow(settings, 'track-change-toast', _('Avisar troca de faixa')));
+        live.add(switchRow(settings, 'media-any-audio', _('Som de qualquer app'), _('Jogos, chamadas, páginas e players sem MPRIS também aparecem (precisa de pactl e parec)')));
+        live.add(switchRow(settings, 'media-rotate', _('Várias coisas tocando: mostrar uma de cada vez'), _('A pílula mostra o nome inteiro de cada uma e passa para a próxima')));
         live.add(switchRow(settings, 'web-video-seek', _('Botões ±10 s em vídeos da web'), _('Quando o site não tem próxima/anterior')));
         live.add(switchRow(settings, 'web-site-icon', _('Ícone do site que está tocando'), _('Baixa o favicon do site uma vez e guarda')));
         live.add(switchRow(settings, 'enable-osd', _('Volume e brilho'), _('Substitui o pop-up padrão do GNOME')));
@@ -488,6 +555,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         live.add(switchRow(settings, 'clipboard-paste-on-select', _('Escolher um item já cola'), _('Desligado: só copia, e você cola com Ctrl+V')));
         live.add(switchRow(settings, 'clipboard-copy-toast', _('Aviso ao copiar'), _('A ilha mostra rapidamente o que foi copiado')));
         act.add(live);
+        act.add(batteryGroup(settings, this.path));
 
         // per-app notification rules, for every app that has notified
         const rules = new Adw.PreferencesGroup({
@@ -540,6 +608,7 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         ai.add(switchRow(settings, 'ai-usage-alerts', _('Avisar ao chegar perto do limite'), _('Ao passar de 80% e de 95% da janela de 5 h ou semanal; uma vez por janela')));
         ai.add(switchRow(settings, 'ai-cost', _('Custo estimado do dia'), _('Na aba IA: quanto os tokens de hoje custariam no preço de API')));
         ai.add(switchRow(settings, 'ai-rotate-agents', _('Vários agentes: mostrar um de cada vez'), _('A pílula alterna entre eles a cada 4 s; desligado mostra "N agentes"')));
+        ai.add(switchRow(settings, 'ai-idle-icon', _('Agentes parados: só o ícone da IA'), _('Sem o nome da sessão; música e outras atividades ficam na frente')));
         ai.add(switchRow(settings, 'ai-process-scan', _('Detectar outras IAs pelos processos'), 'Codex, Gemini, Aider, OpenCode, Ollama, Cursor, Copilot, Goose, Qwen'));
         ai.add(spinRow(settings, 'ai-usage-interval', _('Atualizar uso de tokens a cada (min)'), 1, 120, 1));
         act.add(ai);

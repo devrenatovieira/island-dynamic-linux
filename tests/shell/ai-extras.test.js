@@ -38,15 +38,31 @@
         check(center() === 'beta', `rodízio: depois devia ser beta, veio ${center()}`);
         ai.sessions[2].state = 'waiting';
         ai._syncActivity(true);
-        check(center() === 'gama', `rodízio: quem espera aparece na hora, veio ${center()}`);
+        // waiting: the AI's name and what it wants, not the session's name
+        check(center() === 'Claude precisa de você', `rodízio: quem espera aparece na hora, veio ${center()}`);
         check(isl._activities.get('ai').priority === 70, 'rodízio: esperando deveria ter prioridade 70');
         set.set_boolean('ai-rotate-agents', false);
-        check(center() === 'Aguardando você', `rodízio desligado: resumo antigo, veio ${center()}`);
+        check(center() === 'Claude precisa de você', `rodízio desligado: resumo, veio ${center()}`);
         check(!ai._rotateId, 'rodízio desligado: timer devia parar');
         set.reset('ai-rotate-agents');
         ai.sessions = [ai.sessions[0]];
         ai._syncActivity(true);
         check(center() === 'alfa' && !ai._rotateId, 'um agente só: igual a antes, sem timer');
+        // it finishes: "Claude concluiu" for a moment, then only the icon, behind everything
+        ai.sessions = [{key: 'a', tool: 'claude', state: 'idle', title: 'alfa', since: Date.now()}];
+        ai._markDone(ai.sessions[0]);
+        ai._syncActivity(true);
+        check(center() === 'Claude concluiu', `concluiu: veio ${center()}`);
+        check(isl._activities.get('ai').priority > 40, 'concluiu devia passar na frente da música por um momento');
+        GLib.source_remove(ai._doneId);
+        ai._doneId = 0;
+        ai._done = null;
+        ai._syncActivity(true);
+        check(isl._activities.has('ai') && !center(), `parado: só o ícone, veio ${center()}`);
+        check(isl._activities.get('ai').priority < 40, 'parado: a música toma o espaço de volta');
+        set.set_boolean('ai-idle-icon', false);
+        check(!isl._activities.has('ai'), 'ícone parado desligado: some');
+        set.reset('ai-idle-icon');
         ai.sessions = [];
         ai._signature = null;
         ai._syncActivity(true);
