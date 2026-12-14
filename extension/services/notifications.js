@@ -3,6 +3,7 @@
 // over the banner, so notifications appear where the eye already is.
 
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
@@ -12,6 +13,10 @@ import {appRule, rememberApp} from '../lib/apprules.js';
 import {_} from '../lib/i18n.js';
 
 const MAX_ITEMS = 40;
+// photos sent as pixel data (image-data hint, portal bytes) are written here so
+// the toast can paint them as a cover background clipped to the circle
+const IMAGE_DIR = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'island-dynamic-linux', 'notif-images']);
+const KEEP_IMAGES = 8;
 
 export class NotificationsService extends EventEmitter {
     constructor(island, settings) {
@@ -22,6 +27,8 @@ export class NotificationsService extends EventEmitter {
         this.unread = 0;
         this._sources = new Set();
         this._seq = 0;
+        this._images = [];
+        this._imageDirReady = false;
         this._origShowNotification = null;
         this._desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
 
@@ -118,7 +125,7 @@ export class NotificationsService extends EventEmitter {
         let image = null;
         if (item.gicon instanceof Gio.FileIcon)
             image = item.gicon.get_file().get_path(); // avatars and photos
-        this._island.toast({
+        const spec = {
             id: item.toastId,
             kind: 'banner',
             icon: item.gicon ?? 'preferences-system-notifications-symbolic',
@@ -135,7 +142,67 @@ export class NotificationsService extends EventEmitter {
             closable: true,
             onActivate: () => this.activate(item),
             tab: 'notifications',
+        };
+        this._island.toast(spec);
+        if (!image && typeof item.gicon?.load_async === 'function') {
+            // a pixbuf or bytes icon: shown as an icon now, swapped for the photo once saved
+            this._saveImage(item.gicon, path => {
+                if (!path || !this._island.hasToast(spec.id))
+                    return;
+                spec.image = path;
+                this._island.toast(spec);
+            });
+        }
+    }
+
+    /** Writes a loadable icon (pixbuf, bytes) to a file, async; calls done(path|null). */
+    _saveImage(gicon, done) {
+        try {
+            if (!this._imageDirReady) {
+                GLib.mkdir_with_parents(IMAGE_DIR, 0o700);
+                this._imageDirReady = true;
+            }
+        } catch (e) {
+            done(null);
+            return;
+        }
+        // a fresh name each time: St caches textures by file
+        const file = Gio.File.new_for_path(GLib.build_filenamev([IMAGE_DIR, `${Date.now()}-${this._seq}`]));
+        gicon.load_async(256, null, (icon, res) => {
+            try {
+                const [input] = icon.load_finish(res);
+                file.replace_async(null, false, Gio.FileCreateFlags.PRIVATE, GLib.PRIORITY_DEFAULT, null, (f, r) => {
+                    try {
+                        const output = f.replace_finish(r);
+                        output.splice_async(input,
+                            Gio.OutputStreamSpliceFlags.CLOSE_SOURCE | Gio.OutputStreamSpliceFlags.CLOSE_TARGET,
+                            GLib.PRIORITY_DEFAULT, null, (o, rr) => {
+                                try {
+                                    o.splice_finish(rr);
+                                    this._keepImage(file);
+                                    done(file.get_path());
+                                } catch (e) {
+                                    done(null);
+                                }
+                            });
+                    } catch (e) {
+                        done(null);
+                    }
+                });
+            } catch (e) {
+                done(null);
+            }
         });
+    }
+
+    _keepImage(file) {
+        this._images.push(file);
+        while (this._images.length > KEEP_IMAGES)
+            this._images.shift().delete_async(GLib.PRIORITY_LOW, null, (f, r) => {
+                try {
+                    f.delete_finish(r);
+                } catch (e) {}
+            });
     }
 
     _rememberApp(app) {
@@ -226,6 +293,12 @@ export class NotificationsService extends EventEmitter {
             item.notification.disconnectObject(this);
         this._sources.clear();
         this.items = [];
+        for (const f of this._images.splice(0))
+            f.delete_async(GLib.PRIORITY_LOW, null, (file, r) => {
+                try {
+                    file.delete_finish(r);
+                } catch (e) {}
+            });
         if (this._origShowNotification) {
             delete Main.messageTray._showNotification;
             if (Main.messageTray._showNotification !== this._origShowNotification)
