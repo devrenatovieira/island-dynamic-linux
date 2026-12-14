@@ -7,11 +7,13 @@ import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {_, fmt} from '../lib/i18n.js';
 import {launchDesktop} from '../lib/utils.js';
+import {asksPasswordInline, wifiSecurity} from '../lib/wireless.js';
 
 Gio._promisify(NM.Client, 'new_async', 'new_finish');
 Gio._promisify(NM.Client.prototype, 'activate_connection_async', 'activate_connection_finish');
 Gio._promisify(NM.Client.prototype, 'add_and_activate_connection_async', 'add_and_activate_connection_finish');
 Gio._promisify(NM.Device.prototype, 'disconnect_async', 'disconnect_finish');
+Gio._promisify(NM.RemoteConnection.prototype, 'delete_async', 'delete_finish');
 Gio._promisify(NM.DeviceWifi.prototype, 'request_scan_async', 'request_scan_finish');
 
 function ssidOf(ap) {
@@ -162,16 +164,19 @@ export class NetworkService extends EventEmitter {
         }
         const known = new Set(this._savedWifi().map(c => c.ssid));
         return [...best.entries()]
-            .map(([ssid, ap]) => ({
-                ssid, ap,
-                strength: ap.get_strength(),
-                icon: strengthIcon(ap.get_strength()),
-                secure: ap.get_wpa_flags() !== 0 || ap.get_rsn_flags() !== 0 || (ap.get_flags() & NM['80211ApFlags'].PRIVACY) !== 0,
-                active: ssid === activeSsid,
-                known: known.has(ssid),
-            }))
+            .map(([ssid, ap]) => {
+                const security = wifiSecurity({flags: ap.get_flags(), wpa: ap.get_wpa_flags(), rsn: ap.get_rsn_flags()});
+                return {
+                    ssid, ap, security,
+                    strength: ap.get_strength(),
+                    icon: strengthIcon(ap.get_strength()),
+                    secure: security !== 'open' && security !== 'owe',
+                    active: ssid === activeSsid,
+                    known: known.has(ssid),
+                };
+            })
             .sort((a, b) => Number(b.active) - Number(a.active) || Number(b.known) - Number(a.known) || b.strength - a.strength)
-            .slice(0, 12);
+            .slice(0, 40);
     }
 
     _savedWifi() {
@@ -191,34 +196,96 @@ export class NetworkService extends EventEmitter {
         }
     }
 
-    async connectTo(entry) {
+    /**
+     * Join, leave or switch to a network. A new one with a WPA password
+     * needs it: without one, returns 'password' and the island asks for it.
+     * Resolves to 'ok', 'password', 'settings' (handed to GNOME Settings)
+     * or {error} when the network could not be joined.
+     */
+    async connectTo(entry, password = null) {
         const dev = this.wifiDevice;
         if (!dev)
-            return;
+            return {error: _('Sem adaptador Wi-Fi')};
         if (entry.active) {
             try {
                 await dev.disconnect_async(null);
             } catch {}
-            return;
+            return 'ok';
         }
-        const saved = this._savedWifi().find(c => c.ssid === entry.ssid);
-        if (saved) {
-            try {
-                await this._client.activate_connection_async(saved.conn, dev, null, null);
-            } catch (e) {
-                this._island.toast({kind: 'banner', icon: 'network-wireless-offline-symbolic', title: entry.ssid, subtitle: fmt(_('Falha ao conectar: {error}'), {error: e.message}), accent: '#ff453a'});
+        this._connecting = entry.ssid;
+        this.emit('changed');
+        try {
+            const saved = this._savedWifi().find(c => c.ssid === entry.ssid);
+            if (saved) {
+                const ac = await this._client.activate_connection_async(saved.conn, dev, null, null);
+                return await this._waitActive(ac) ? 'ok' : {error: _('Não conectou')};
             }
-            return;
+            if (!entry.secure) {
+                const ac = await this._client.add_and_activate_connection_async(null, dev, entry.ap.get_path(), null, null);
+                return await this._waitActive(ac, {forget: true}) ? 'ok' : {error: _('Não conectou')};
+            }
+            if (asksPasswordInline(entry.security)) {
+                if (!password)
+                    return 'password';
+                const partial = NM.SimpleConnection.new();
+                partial.add_setting(new NM.SettingWirelessSecurity({
+                    key_mgmt: entry.security === 'sae' ? 'sae' : 'wpa-psk',
+                    psk: password,
+                }));
+                const ac = await this._client.add_and_activate_connection_async(partial, dev, entry.ap.get_path(), null, null);
+                return await this._waitActive(ac, {forget: true}) ? 'ok' : {error: _('Senha incorreta ou rede fora de alcance')};
+            }
+        } catch (e) {
+            return {error: e.message};
+        } finally {
+            this._connecting = null;
+            this.emit('changed');
         }
-        if (!entry.secure) {
-            try {
-                await this._client.add_and_activate_connection_async(null, dev, entry.ap.get_path(), null, null);
-            } catch {}
-            return;
-        }
-        // a new secured network needs a password dialog: let Settings ask
+        // company networks (user, certificates) and WEP: GNOME Settings asks
         this._island.collapse();
         launchDesktop('gnome-wifi-panel.desktop', ['gnome-control-center', 'wifi']);
+        return 'settings';
+    }
+
+    /** The SSID being joined right now, or null. */
+    get connecting() {
+        return this._connecting ?? null;
+    }
+
+    /**
+     * Until the connection is up (true) or gave up (false). A new profile
+     * that never came up is deleted (forget), so a wrong password is not saved.
+     */
+    _waitActive(ac, {forget = false} = {}) {
+        if (!ac)
+            return Promise.resolve(false);
+        const {ACTIVATED, DEACTIVATED} = NM.ActiveConnectionState;
+        return new Promise(resolve => {
+            let timer = 0;
+            const done = ok => {
+                if (timer)
+                    GLib.source_remove(timer);
+                timer = 0;
+                ac.disconnectObject(this);
+                if (!ok && forget)
+                    ac.get_connection()?.delete_async(null).catch(() => {});
+                resolve(ok);
+            };
+            const check = () => {
+                const st = ac.get_state();
+                if (st === ACTIVATED)
+                    done(true);
+                else if (st === DEACTIVATED)
+                    done(false);
+            };
+            ac.connectObject('notify::state', check, this);
+            timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+                timer = 0;
+                done(ac.get_state() === ACTIVATED);
+                return GLib.SOURCE_REMOVE;
+            });
+            check();
+        });
     }
 
     destroy() {

@@ -2149,3 +2149,111 @@ msgstr "Extra large"
 #: extension/prefs.js:413
 msgid "Vale para tudo na ilha; nos maiores, a ilha aberta fica mais larga"
 msgstr "Applies to the whole island; at the larger sizes the open island gets wider"
+
+#: extension/tabs/controls.js
+msgid "A senha precisa ter de 8 a 63 caracteres"
+msgstr "The password must be 8 to 63 characters"
+
+#: extension/tabs/controls.js
+msgid "Não conectou"
+msgstr "Could not connect"
+
+#: extension/tabs/controls.js
+msgid "Senha (WPA3)"
+msgstr "Password (WPA3)"
+
+#: extension/tabs/controls.js
+msgid "Senha"
+msgstr "Password"
+
+#: extension/tabs/controls.js
+msgid "Esconder senha"
+msgstr "Hide password"
+
+#: extension/tabs/controls.js
+msgid "Mostrar senha"
+msgstr "Show password"
+
+#: extension/tabs/controls.js
+msgid "Conectando…"
+msgstr "Connecting…"
+
+#: extension/tabs/controls.js
+msgid "Conectar"
+msgstr "Connect"
+
+#: extension/tabs/controls.js
+msgid "Digite a senha · toque aqui para cancelar"
+msgstr "Type the password · tap here to cancel"
+
+#: extension/tabs/controls.js
+msgid "Pareados"
+msgstr "Paired"
+
+#: extension/tabs/controls.js
+msgid "Disponíveis · procurando…"
+msgstr "Available · searching…"
+
+#: extension/tabs/controls.js
+msgid "Disponíveis"
+msgstr "Available"
+
+#: extension/tabs/controls.js
+msgid "Pareando…"
+msgstr "Pairing…"
+
+#: extension/tabs/controls.js
+msgid "Toque para parear"
+msgstr "Tap to pair"
+
+#: extension/tabs/controls.js
+msgid "Nenhum aparelho por perto. Deixe-o em modo de pareamento."
+msgstr "No devices nearby. Put yours in pairing mode."
+
+#: extension/tabs/controls.js
+msgid "Senha incorreta ou rede fora de alcance"
+msgstr "Wrong password or network out of range"
+
+#: extension/tabs/controls.js
+msgid "dispositivo"
+msgstr "device"
+
+#: extension/tabs/controls.js
+msgid "Pareamento cancelado"
+msgstr "Pairing cancelled"
+
+#: extension/tabs/controls.js
+msgid "Código não confere"
+msgstr "The codes do not match"
+
+#: extension/tabs/controls.js
+msgid "O aparelho não respondeu: deixe-o em modo de pareamento"
+msgstr "The device did not answer: put it in pairing mode"
+
+#: extension/tabs/controls.js
+msgid "Não pareou: {error}"
+msgstr "Not paired: {error}"
+
+#: extension/tabs/controls.js
+msgid "Parear {device}"
+msgstr "Pair {device}"
+
+#: extension/tabs/controls.js
+msgid "Digite {code} no teclado e aperte Enter"
+msgstr "Type {code} on the keyboard and press Enter"
+
+#: extension/tabs/controls.js
+msgid "Este aparelho pede um código: pareie pelas Configurações"
+msgstr "This device asks for a code: pair it in Settings"
+
+#: extension/tabs/controls.js
+msgid "O código {code} aparece no aparelho?"
+msgstr "Does the device show the code {code}?"
+
+#: extension/tabs/controls.js
+msgid "Parear"
+msgstr "Pair"
+
+#: extension/tabs/controls.js
+msgid "Cancelar"
+msgstr "Cancel"

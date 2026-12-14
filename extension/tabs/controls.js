@@ -8,6 +8,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {normalizeActions} from '../lib/quickactions.js';
+import {validWifiPassword} from '../lib/wireless.js';
 import {_, fmt, ngettext} from '../lib/i18n.js';
 import {label, makeIcon} from '../lib/utils.js';
 import {iconButton, setButtonIcon} from '../lib/widgets.js';
@@ -205,7 +206,13 @@ export class ControlsTab {
     }
 
     _openSub(kind) {
+        if (this._subKind === 'bt' && kind !== 'bt')
+            this._s.bluetooth?.stopDiscovery();
+        else if (kind === 'bt' && this._subKind !== 'bt')
+            this._s.bluetooth?.startDiscovery();
         this._subKind = kind;
+        this._listKey = null;
+        this._wifiAsk = null;
         this._main.hide();
         this._sub.show();
         this._subAction.child?.destroy();
@@ -222,7 +229,11 @@ export class ControlsTab {
     }
 
     _closeSub() {
+        if (this._subKind === 'bt')
+            this._s.bluetooth?.stopDiscovery();
         this._subKind = null;
+        this._listKey = null;
+        this._wifiAsk = null;
         this._sub.hide();
         this._main.show();
         this._sync();
@@ -288,10 +299,131 @@ export class ControlsTab {
             this._syncList();
     }
 
+    /** Tap on a network: join it, or ask for its password right here. */
+    async _joinWifi(ap) {
+        const net = this._s.network;
+        if (!net || net.connecting)
+            return;
+        this._wifiError = null;
+        const r = await net.connectTo(ap);
+        if (this._subKind !== 'wifi')
+            return;
+        if (r === 'password')
+            this._wifiAsk = {ssid: ap.ssid, text: '', error: null, busy: false, reveal: false};
+        else if (r?.error)
+            this._wifiError = {ssid: ap.ssid, message: r.error};
+        this._syncList();
+    }
+
+    _cancelWifiAsk() {
+        if (this._wifiAsk?.busy)
+            return;
+        this._wifiAsk = null;
+        this._syncList();
+    }
+
+    async _submitWifiPassword() {
+        const ask = this._wifiAsk;
+        const net = this._s.network;
+        if (!ask || ask.busy || !net)
+            return;
+        if (!validWifiPassword(ask.text)) {
+            ask.error = _('A senha precisa ter de 8 a 63 caracteres');
+            this._syncList();
+            return;
+        }
+        const ap = net.accessPoints.find(a => a.ssid === ask.ssid);
+        if (!ap) {
+            this._wifiAsk = null;
+            this._syncList();
+            return;
+        }
+        ask.busy = true;
+        ask.error = null;
+        this._syncList();
+        const r = await net.connectTo(ap, ask.text);
+        if (this._wifiAsk !== ask)
+            return; // closed meanwhile
+        ask.busy = false;
+        if (r === 'ok')
+            this._wifiAsk = null;
+        else
+            ask.error = r?.error ?? _('Não conectou');
+        this._syncList();
+    }
+
+    /** Password field under the network being joined. */
+    _passwordBox(ap) {
+        const ask = this._wifiAsk;
+        const box = new St.BoxLayout({vertical: true, style_class: 'dil-wifi-password'});
+        const row = new St.BoxLayout({style_class: 'dil-wifi-password-row'});
+        const entry = new St.Entry({
+            style_class: 'dil-password-entry', hint_text: ap.security === 'sae' ? _('Senha (WPA3)') : _('Senha'),
+            can_focus: true, x_expand: true, text: ask.text,
+        });
+        const text = entry.clutter_text;
+        text.password_char = ask.reveal ? 0 : 0x2022; // •
+        text.connect('text-changed', () => {
+            ask.text = text.text;
+        });
+        text.connect('activate', () => this._submitWifiPassword());
+        text.connect('key-focus-in', () => this._island.pinOpen?.());
+        entry.reactive = !ask.busy;
+        row.add_child(entry);
+        row.add_child(iconButton(ask.reveal ? 'view-conceal-symbolic' : 'view-reveal-symbolic', {
+            size: 14, accessibleName: ask.reveal ? _('Esconder senha') : _('Mostrar senha'),
+            onClick: () => {
+                ask.reveal = !ask.reveal;
+                text.password_char = ask.reveal ? 0 : 0x2022; // •
+            },
+        }));
+        row.add_child(pill(ask.busy ? _('Conectando…') : _('Conectar'), {
+            styleClass: 'dil-pill-primary', onClick: () => this._submitWifiPassword(),
+        }));
+        box.add_child(row);
+        if (ask.error)
+            box.add_child(label(ask.error, 'dil-wifi-password-error', {lines: 2}));
+        if (!ask.busy) {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                if (entry.get_stage()) {
+                    entry.grab_key_focus();
+                    text.set_cursor_position(-1);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        return box;
+    }
+
+    /** What the open list shows, to skip rebuilding it when nothing visible changed. */
+    _listSignature() {
+        const s = this._s;
+        if (this._subKind === 'wifi') {
+            const net = s.network;
+            if (this._wifiAsk) // typing a password: the list holds still
+                return `ask|${this._wifiAsk.ssid}|${this._wifiAsk.error ?? ''}|${this._wifiAsk.busy}`;
+            const aps = net?.accessPoints ?? [];
+            return `wifi|${Boolean(net?.wifiDevice)}|${net?.wifiEnabled}|${net?.connecting}|${this._wifiError?.ssid}|${
+                aps.map(a => `${a.ssid}:${a.icon}:${a.active}:${a.known}:${a.secure}`).join(',')}`;
+        }
+        if (this._subKind === 'bt') {
+            const bt = s.bluetooth;
+            const dev = d => `${d.get_object_path()}:${d.alias}:${d.connected}:${Math.round(d.battery_percentage)}`;
+            return `bt|${bt?.available}|${bt?.powered}|${bt?.discovering}|${bt?.pairing}|${
+                (bt?.devices ?? []).map(dev).join(',')}|${(bt?.nearby ?? []).map(dev).join(',')}`;
+        }
+        return null; // audio lists are short and calm: always rebuilt
+    }
+
     _syncList() {
         const s = this._s;
+        const key = this._listSignature();
+        if (key !== null && key === this._listKey)
+            return;
+        this._listKey = key;
         this._list.destroy_all_children();
         const check = () => makeIcon('object-select-symbolic', 15, 'dil-check');
+        const section = text => this._list.add_child(label(text, 'dil-section-title dil-list-section'));
         if (this._subKind === 'wifi') {
             this._subTitle.text = _('Redes Wi-Fi');
             const net = s.network;
@@ -300,20 +432,32 @@ export class ControlsTab {
             } else if (!net.wifiEnabled) {
                 this._list.add_child(emptyState('network-wireless-disabled-symbolic', _('Wi-Fi desligado')));
             } else {
-                for (const ap of net.accessPoints) {
+                const aps = net.accessPoints;
+                const ask = this._wifiAsk;
+                for (const ap of ask ? aps.filter(a => a.ssid === ask.ssid) : aps) {
                     const trailing = new St.BoxLayout({style_class: 'dil-row-trailing'});
                     if (ap.secure)
                         trailing.add_child(makeIcon('channel-secure-symbolic', 13, 'dil-dim'));
                     if (ap.active)
                         trailing.add_child(check());
+                    let subtitle = ap.active ? _('Conectado · toque para desconectar') : ap.known ? _('Salva') : '';
+                    if (ask)
+                        subtitle = _('Digite a senha · toque aqui para cancelar');
+                    if (net.connecting === ap.ssid)
+                        subtitle = _('Conectando…');
+                    else if (this._wifiError?.ssid === ap.ssid)
+                        subtitle = this._wifiError.message;
                     this._list.add_child(listRow({
-                        icon: ap.icon, title: ap.ssid,
-                        subtitle: ap.active ? _('Conectado · toque para desconectar') : ap.known ? _('Salva') : '',
-                        trailing, onClick: () => net.connectTo(ap),
+                        icon: ap.icon, title: ap.ssid, subtitle, trailing,
+                        onClick: () => ask ? this._cancelWifiAsk() : this._joinWifi(ap),
                         styleClass: ap.active ? 'active' : '',
                     }));
+                    if (ask)
+                        this._list.add_child(this._passwordBox(ap));
                 }
-                if (!net.accessPoints.length)
+                if (ask && !aps.some(a => a.ssid === ask.ssid))
+                    this._wifiAsk = null; // the network went away
+                if (!aps.length)
                     this._list.add_child(emptyState('network-wireless-acquiring-symbolic', _('Procurando redes…')));
             }
         } else if (this._subKind === 'bt') {
@@ -322,7 +466,11 @@ export class ControlsTab {
             if (!bt?.available || !bt.powered) {
                 this._list.add_child(emptyState('bluetooth-disabled-symbolic', _('Bluetooth desligado')));
             } else {
-                for (const d of bt.devices) {
+                const paired = bt.devices;
+                const nearby = bt.nearby;
+                if (paired.length)
+                    section(_('Pareados'));
+                for (const d of paired) {
                     const pct = d.battery_percentage > 0 ? ` · ${Math.round(d.battery_percentage)}%` : '';
                     this._list.add_child(listRow({
                         icon: `${d.icon || 'bluetooth'}-symbolic`,
@@ -333,8 +481,23 @@ export class ControlsTab {
                         styleClass: d.connected ? 'active' : '',
                     }));
                 }
-                if (!bt.devices.length)
-                    this._list.add_child(emptyState('bluetooth-active-symbolic', _('Nenhum dispositivo pareado'), _('Pareie pelas Configurações.')));
+                section(bt.discovering ? _('Disponíveis · procurando…') : _('Disponíveis'));
+                for (const d of nearby) {
+                    const busy = bt.pairing === d.get_object_path();
+                    this._list.add_child(listRow({
+                        icon: `${d.icon || 'bluetooth'}-symbolic`,
+                        title: d.alias || d.name,
+                        subtitle: busy ? _('Pareando…') : _('Toque para parear'),
+                        onClick: () => {
+                            if (!bt.pairing)
+                                bt.pair(d);
+                        },
+                    }));
+                }
+                if (!nearby.length) {
+                    this._list.add_child(label(_('Nenhum aparelho por perto. Deixe-o em modo de pareamento.'),
+                        'dil-list-row-subtitle dil-list-hint'));
+                }
             }
         } else if (this._subKind === 'audio') {
             this._subTitle.text = _('Saída de áudio');
@@ -380,6 +543,9 @@ export class ControlsTab {
     destroy() {
         this._quickCancel.cancel();
         const s = this._s;
+        if (this._subKind === 'bt')
+            s.bluetooth?.stopDiscovery();
+        this._subKind = null;
         for (const svc of [s.network, s.bluetooth, s.audio, s.system, s.power])
             svc?.disconnectObject(this);
         this._island.settings.disconnectObject(this);

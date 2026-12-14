@@ -2110,3 +2110,111 @@ msgstr ""
 #: extension/prefs.js:413
 msgid "Vale para tudo na ilha; nos maiores, a ilha aberta fica mais larga"
 msgstr ""
+
+#: extension/tabs/controls.js
+msgid "A senha precisa ter de 8 a 63 caracteres"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Não conectou"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Senha (WPA3)"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Senha"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Esconder senha"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Mostrar senha"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Conectando…"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Conectar"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Digite a senha · toque aqui para cancelar"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Pareados"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Disponíveis · procurando…"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Disponíveis"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Pareando…"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Toque para parear"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Nenhum aparelho por perto. Deixe-o em modo de pareamento."
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Senha incorreta ou rede fora de alcance"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "dispositivo"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Pareamento cancelado"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Código não confere"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "O aparelho não respondeu: deixe-o em modo de pareamento"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Não pareou: {error}"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Parear {device}"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Digite {code} no teclado e aperte Enter"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Este aparelho pede um código: pareie pelas Configurações"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "O código {code} aparece no aparelho?"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Parear"
+msgstr ""
+
+#: extension/tabs/controls.js
+msgid "Cancelar"
+msgstr ""
